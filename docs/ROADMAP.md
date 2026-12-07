@@ -13,27 +13,6 @@ A proposta inicial considera uma loja de operação única. Se o produto precisa
 
 Associe cada entrega a uma mudança pequena, testes e uma explicação da decisão técnica. Mudanças arquiteturais, incluindo eventual adoção do PostgreSQL ou mudança no modelo de usuário, dependem de aprovação.
 
-## Execução local futura no Windows
+## Execução local no Windows
 
-Execute em PowerShell, na raiz do repositório, depois que esta etapa de preparação for concluída e o Python 3.12 estiver instalado. Use o interpretador da `.venv` diretamente para dispensar ativação ou mudanças na política de execução.
-
-```powershell
-py -0p
-py -3.12 --version
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe manage.py check
-.\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
-```
-
-O servidor local usa `127.0.0.1:8000`. A migração cria o banco SQLite e as tabelas. O link de ativação e o código de login aparecem no terminal do servidor. A ativação pode exigir a correção da barra duplicada na URL gerada, conforme o diagnóstico. O estado atual é adequado a uma demonstração local com dados de teste.
-
-Para acessar o Admin futuramente, crie uma conta administrativa local depois de aplicar as migrações.
-
-```powershell
-.\.venv\Scripts\python.exe manage.py createsuperuser
-```
-
-O Admin local usa `127.0.0.1:8000/admin/`. A criação do primeiro produto no Admin pertence à etapa de catálogo.
+Siga os [comandos do README](../README.md#executar-localmente-no-windows). O MVP local contempla as etapas de catálogo, controle de estoque, checkout e indicadores gerenciais. A integração financeira real permanece planejada.

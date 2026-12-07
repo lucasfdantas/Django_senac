@@ -5,7 +5,7 @@ Este projeto é uma aplicação web em Django para um sistema de loja/comércio 
 ## Tecnologias
 
 - Python
-- Django 6.1.1
+- Django 6.1.4 (versão fixada em requirements.txt)
 - SQLite
 - HTML, CSS e JavaScript
 - Templates do Django
@@ -52,103 +52,86 @@ django_senac/
 ├── templates/
 ├── manage.py
 ├── db.sqlite3
-├── requeriments.txt
+├── requirements.txt
 ├── README.md
 └── ...
 ```
 
 ## Requisitos
 
-- Python 3.10+
+- Python 3.12 a 3.14
 - pip
 - Ambiente virtual (recomendado)
 
-## Configuração do ambiente
+## Executar localmente no Windows
 
-1. Acesse a pasta do projeto:
+Use o Python da .venv na raiz do projeto. O arquivo local.py prepara o ambiente de desenvolvimento, limita os hosts ao loopback e fornece uma chave aleatória ao processo se SECRET_KEY estiver ausente. O servidor de desenvolvimento escuta em 127.0.0.1. Para conservar sessões entre reinícios, forneça uma chave estável por variável de ambiente, fora do Git. O arquivo .env.example serve de referência para os nomes das variáveis.
 
-```bash
-cd django_senac
-```
+~~~powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe local.py migrate
+.\.venv\Scripts\python.exe local.py popular_catalogo_dev
+.\.venv\Scripts\python.exe local.py test
+.\.venv\Scripts\python.exe local.py runserver 127.0.0.1:8000
+~~~
 
-2. Crie e ative um ambiente virtual:
+Em uma instalação offline, use uma pasta local contendo os pacotes do requirements.txt e suas dependências. A instalação usa apenas a origem informada.
 
-```bash
-python -m venv .venv
-```
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links .\wheels -r requirements.txt
+.\.venv\Scripts\python.exe -m django --version
+~~~
 
-No Windows:
+Acesse o catálogo em /catalogo/ e o carrinho em /carrinho/lista/. Cadastro, ativação e login em duas etapas usam e-mails locais na pasta ignorada .dev-mail/. O checkout dá baixa no estoque e registra um pedido pendente. A escolha de um meio de pagamento serve à demonstração e não gera cobrança.
 
-```bash
-.venv\Scripts\activate
-```
+### Administrar e testar permissões
 
-No Linux/macOS:
+Use uma conta local de staff com as permissões necessárias em /admin/. Uma instalação nova pode criar sua primeira conta administrativa com o comando abaixo. A gestão do catálogo inclui categorias, produtos, preços, imagens, níveis de estoque e disponibilidade. Pedidos e itens são consultados em modo de leitura.
 
-```bash
-source .venv/bin/activate
-```
+~~~powershell
+.\.venv\Scripts\python.exe local.py createsuperuser
+~~~
 
-3. Instale as dependências:
-
-```bash
-pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-4. Configure as variáveis de ambiente necessárias para o projeto. O projeto usa `SECRET_KEY` e `DEBUG` nas configurações.
-
-Exemplo:
-
-```bash
-set SECRET_KEY=sua_chave_secreta
-set DEBUG=True
-```
-
-No Linux/macOS:
-
-```bash
-export SECRET_KEY=sua_chave_secreta
-export DEBUG=True
-```
-
-## Banco de dados
-
-Para criar o banco de dados e aplicar as migrações:
-
-```bash
-python manage.py migrate
-```
-
-## Executando o projeto
-
-Inicie o servidor local:
-
-```bash
-python manage.py runserver
-```
-
-Acesse:
-
-```text
-http://127.0.0.1:8000/
-```
-
-## Criação de superusuário
-
-Para acessar o painel administrativo do Django:
-
-```bash
-python manage.py createsuperuser
-```
-
-Em seguida, acesse:
-
-```text
-http://127.0.0.1:8000/admin/
-```
+O painel em /painel/gerencial/ exige as permissões app.view_produto e app.view_pedido. Atribua-as pelo Admin à conta ou ao grupo autorizado. O comando criar_usuarios_dev continua disponível para experimentar os perfis. Cada senha é definida pelo operador sem eco. O comando popular_catalogo_dev acrescenta seis produtos fictícios na primeira execução em banco vazio e preserva as alterações locais nas execuções seguintes.
 
 ## Fluxo de uso
+
+### Painel gerencial em React
+
+Use Node.js 22.12 ou superior na série 22 e npm. Em um terminal na raiz, instale as dependências Python e inicie o Django.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe local.py runserver 127.0.0.1:8000
+```
+
+Em outro terminal, use o lockfile para reproduzir a instalação do frontend.
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Abra o [painel React local](http://127.0.0.1:5173/gestao/) e use o link de autenticação do painel. Conclua o MFA com o código entregue na pasta local `.dev-mail/`. O painel exige as permissões `app.view_produto` e `app.view_pedido`. O proxy aponta para Django em `127.0.0.1:8000`. Use o mesmo endereço `127.0.0.1` no navegador para manter os cookies no mesmo host.
+
+Validação do Django na raiz e do frontend em `frontend/`.
+
+```powershell
+.\.venv\Scripts\python.exe local.py test --noinput
+Set-Location frontend
+npm.cmd run typecheck
+npm.cmd run build
+npm.cmd audit
+```
+
+Pelo menu lateral, abra **Produtos** ou **Categorias**. A consulta exige a permissão `view` do modelo. Para cadastrar e editar, atribua também `add` e `change`, respectivamente. No formulário de produto, a lista de categorias exige `app.view_categoria`. Produtos cadastrados pela API começam com saldo zero. O painel permite configurar o estoque mínimo e desativar produtos mantendo o histórico de pedidos.
+
+### Estoque no painel React
+
+Após executar `local.py migrate`, abra [Estoque](http://127.0.0.1:5173/gestao/estoque/). Use **Movimentar** na linha do produto para registrar uma entrada, saída ou contagem de inventário. Para ajustes, informe o saldo contado. Os acessos de consulta, histórico, movimentação e cancelamento são descritos em [Arquitetura](docs/ARQUITETURA.md#movimentações-de-estoque).
+
+### Fluxo da loja
 
 - Usuário acessa a página inicial e navega pelo catálogo
 - Faz cadastro na rota `/cadastro/`
@@ -162,7 +145,6 @@ http://127.0.0.1:8000/admin/
 
 - O sistema usa SQLite em desenvolvimento, o que facilita testes locais.
 - O envio de e-mails em produção pode exigir configuração SMTP e credenciais válidas.
-- Em modo `DEBUG=True`, o Django usa o backend de e-mail de console; em produção, o projeto está preparado para SMTP.
 
 ## Licença
 

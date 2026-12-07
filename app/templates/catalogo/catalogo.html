@@ -1,143 +1,62 @@
-<!-- templates/catalogo/catalogo.html -->
 {% extends 'base.html' %}
 {% load static %}
-
-{% block title %}Catálogo de Produtos | TechStore{% endblock title %}
-
-{% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/catalogo.css' %}">
-{% endblock extra_css %}
-
+{% block title %}Catálogo | TechStore{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/catalogo.css' %}">{% endblock %}
 {% block content %}
-<!-- Token CSRF em elemento oculto para leitura via JavaScript -->
-{% csrf_token %}
-
 <header class="catalogo-header">
-    <h1>Catálogo de Produtos</h1>
-    <p>Confira nossas ofertas e adicione quantos itens desejar.</p>
+    <h1>Catálogo de produtos</h1>
+    <span>{{ produtos.paginator.count }} produto{{ produtos.paginator.count|pluralize }}</span>
 </header>
-
-<div class="catalogo-toolbar">
-    <div class="busca-container">
-        <span class="busca-icone">🔍</span>
-        <input type="text" id="busca-produtos" class="busca-input" placeholder="Pesquisar por produto...">
-    </div>
+<form class="filtros" method="get" action="{% url 'catalogo' %}">
+    <label>Nome do produto<input name="q" type="search" value="{{ q }}" placeholder="Buscar no catálogo"></label>
+    <label>Categoria
+        <select name="categoria">
+            <option value="">Todas as categorias</option>
+            {% for categoria in categorias %}
+                <option value="{{ categoria.pk|stringformat:'d' }}"{% if categoria.pk|stringformat:'d' == categoria_selecionada %} selected{% endif %}>{{ categoria.nome }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <button class="botao">Filtrar</button>
+    {% if q or categoria_selecionada %}<a href="{% url 'catalogo' %}">Limpar</a>{% endif %}
+</form>
+<div class="grade-produtos">
+    {% for produto in produtos %}
+        <article class="produto">
+            {% if produto.imagem %}
+                <img class="foto" src="{{ produto.imagem.url }}" alt="{{ produto.nome }}" loading="lazy">
+            {% else %}
+                <div class="foto-ausente" aria-label="Produto sem foto"><span aria-hidden="true"></span></div>
+            {% endif %}
+            <div class="produto-conteudo">
+                <span class="categoria">{{ produto.categoria.nome }}</span>
+                <h2>{{ produto.nome }}</h2>
+                <p class="descricao">{{ produto.descricao }}</p>
+                <div class="produto-valores">
+                    <strong class="preco">R$ {{ produto.preco_venda|floatformat:"2g" }}</strong>
+                    <span class="disponibilidade{% if not produto.estoque %} esgotado{% endif %}">{% if produto.estoque %}Em estoque{% else %}Esgotado{% endif %}</span>
+                </div>
+                {% if produto.estoque %}
+                    <form action="{% url 'loja_carrinho' %}" method="post" class="adicionar">
+                        {% csrf_token %}
+                        <input type="hidden" name="produto_id" value="{{ produto.pk|stringformat:'d' }}">
+                        <label>Qtd.<input type="number" name="quantidade" value="1" min="1" max="{{ produto.estoque|stringformat:'d' }}" required aria-label="Quantidade de {{ produto.nome }}"></label>
+                        <button class="botao">Adicionar ao carrinho</button>
+                    </form>
+                    <p role="status" class="retorno-carrinho"></p>
+                {% endif %}
+            </div>
+        </article>
+    {% empty %}
+        <p class="vazio">Nenhum produto encontrado.{% if q or categoria_selecionada %} <a href="{% url 'catalogo' %}">Ver todo o catálogo</a>{% endif %}</p>
+    {% endfor %}
 </div>
-
-<section class="catalogo-grid">
-    <!-- Card 1 -->
-    <article class="produto-card" 
-             data-id="1" 
-             data-nome="Câmera Digital Profissional" 
-             data-preco="3200.00" 
-             data-url="{% url 'loja_carrinho' %}">
-        <div class="produto-imagem-wrapper">
-            <img src="https://placehold.co/300x250/eeeeee/999999?text=Camera+Pro" alt="Câmera Digital Profissional">
-        </div>
-        <h2>Câmera Digital Profissional</h2>
-        <p class="produto-descricao">Capture momentos incríveis com resolução 4K e lentes intercambiáveis.</p>
-        <p class="produto-preco">R$ 3.200,00</p>
-
-        <div class="produto-actions">
-            <div class="quantidade-wrapper">
-                <button type="button" class="btn-qty-step" data-action="menos">−</button>
-                <input type="number" class="quantidade-input" value="1" min="1" readonly>
-                <button type="button" class="btn-qty-step" data-action="mais">+</button>
-            </div>
-            <button type="button" class="btn-adicionar">Adicionar</button>
-        </div>
-    </article>
-
-    <!-- Card 2 -->
-    <article class="produto-card" 
-             data-id="2" 
-             data-nome="Teclado Mecânico RGB" 
-             data-preco="350.00" 
-             data-url="{% url 'loja_carrinho' %}">
-        <div class="produto-imagem-wrapper">
-            <img src="https://placehold.co/300x250/eeeeee/999999?text=Teclado+RGB" alt="Teclado Mecânico RGB">
-        </div>
-        <h2>Teclado Mecânico RGB</h2>
-        <p class="produto-descricao">Teclado mecânico com switches azuis e iluminação personalizável.</p>
-        <p class="produto-preco">R$ 350,00</p>
-
-        <div class="produto-actions">
-            <div class="quantidade-wrapper">
-                <button type="button" class="btn-qty-step" data-action="menos">−</button>
-                <input type="number" class="quantidade-input" value="1" min="1" readonly>
-                <button type="button" class="btn-qty-step" data-action="mais">+</button>
-            </div>
-            <button type="button" class="btn-adicionar">Adicionar</button>
-        </div>
-    </article>
-
-    <!-- Card 3 -->
-    <article class="produto-card" 
-             data-id="3" 
-             data-nome="Monitor Ultrawide 29" 
-             data-preco="1150.00" 
-             data-url="{% url 'loja_carrinho' %}">
-        <div class="produto-imagem-wrapper">
-            <img src="https://placehold.co/300x250/eeeeee/999999?text=Monitor+29" alt="Monitor Ultrawide 29">
-        </div>
-        <h2>Monitor Ultrawide 29"</h2>
-        <p class="produto-descricao">Resolução 2560x1080 com taxa de atualização de 75Hz.</p>
-        <p class="produto-preco">R$ 1.150,00</p>
-
-        <div class="produto-actions">
-            <div class="quantidade-wrapper">
-                <button type="button" class="btn-qty-step" data-action="menos">−</button>
-                <input type="number" class="quantidade-input" value="1" min="1" readonly>
-                <button type="button" class="btn-qty-step" data-action="mais">+</button>
-            </div>
-            <button type="button" class="btn-adicionar">Adicionar</button>
-        </div>
-    </article>
-
-    <!-- Card 4 -->
-    <article class="produto-card" 
-             data-id="4" 
-             data-nome="Cadeira Gamer Ergonômica" 
-             data-preco="890.00" 
-             data-url="{% url 'loja_carrinho' %}">
-        <div class="produto-imagem-wrapper">
-            <img src="https://placehold.co/300x250/eeeeee/999999?text=Cadeira+Gamer" alt="Cadeira Gamer">
-        </div>
-        <h2>Cadeira Gamer Ergonômica</h2>
-        <p class="produto-descricao">Conforto extremo com almofadas lombar e cervical ajustáveis.</p>
-        <p class="produto-preco">R$ 890,00</p>
-
-        <div class="produto-actions">
-            <div class="quantidade-wrapper">
-                <button type="button" class="btn-qty-step" data-action="menos">−</button>
-                <input type="number" class="quantidade-input" value="1" min="1" readonly>
-                <button type="button" class="btn-qty-step" data-action="mais">+</button>
-            </div>
-            <button type="button" class="btn-adicionar">Adicionar</button>
-        </div>
-    </article>
-</section>
-
-<!-- MODAL TOAST (CANTO INFERIOR DIREITO) -->
-<div id="modal-carrinho" class="modal-overlay">
-    <div class="modal-conteudo">
-        <button type="button" class="modal-fechar" id="btn-fechar-modal" title="Fechar">&times;</button>
-        <div class="modal-topo">
-            <span class="modal-icone-sucesso">✓</span>
-            <h2>Item adicionado!</h2>
-        </div>
-        <div class="modal-detalhes-produto">
-            <p id="modal-produto-nome" class="modal-produto-titulo"></p>
-            <p id="modal-produto-info" class="modal-produto-sub"></p>
-        </div>
-        <div class="modal-botoes">
-            <button type="button" class="btn-modal-secundario" id="btn-continuar-comprando">Continuar</button>
-            <a href="{% url 'lista_carrinho' %}" class="btn-modal-primario">Ver Carrinho</a>
-        </div>
-    </div>
-</div>
-{% endblock content %}
-
-{% block extra_js %}
-    <script src="{% static 'js/catalogo.js' %}"></script>
-{% endblock extra_js %}
+{% if produtos.has_other_pages %}
+    <nav class="paginacao" aria-label="Páginas do catálogo">
+        {% if produtos.has_previous %}<a href="{% querystring page=produtos.previous_page_number %}">Anterior</a>{% endif %}
+        <span>Página {{ produtos.number }} de {{ produtos.paginator.num_pages }}</span>
+        {% if produtos.has_next %}<a href="{% querystring page=produtos.next_page_number %}">Próxima</a>{% endif %}
+    </nav>
+{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/catalogo.js' %}"></script>{% endblock %}

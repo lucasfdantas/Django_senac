@@ -1,90 +1,80 @@
-from django.shortcuts import render, redirect
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.models import Group, User
 from django.core.exceptions import PermissionDenied
-from django.contrib.auth.models import Group, User as Usuario
-from login.utils import verificar_grupo
-from django.core.exceptions import PermissionDenied
-from login.utils import verificar_grupo
-# Create your views here.
+from django.db import transaction
+from django.db.models import Count, F, Q
+from django.http import HttpResponseBadRequest
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_http_methods
 
+from app.models import Pedido, Produto
+from login.utils import verificar_grupo
+from login.sessao import mfa_confirmado
+
+
+PERMISSOES_GERENCIAIS = ('app.view_produto', 'app.view_pedido')
+
+
+def indicadores_gerenciais():
+    indicadores = Produto.objects.aggregate(
+        total_produtos=Count('pk'),
+        produtos_ativos=Count('pk', filter=Q(ativo=True)),
+        produtos_inativos=Count('pk', filter=Q(ativo=False)),
+        estoque_baixo=Count('pk', filter=Q(estoque__lte=F('estoque_minimo'))),
+    )
+    contagens = dict(Pedido.objects.values_list('status').annotate(quantidade=Count('pk')))
+    indicadores['pedidos_por_status'] = [
+        (rotulo, contagens.get(status, 0)) for status, rotulo in Pedido.STATUS_CHOICES
+    ]
+    return indicadores
+
+
+@never_cache
+@login_required
+@permission_required(PERMISSOES_GERENCIAIS, raise_exception=True)
+@require_GET
+def painel_gerencial(request):
+    if not mfa_confirmado(request):
+        return redirect(reverse('login', query={
+            'confirmar_mfa': '1', 'next': request.path,
+        }))
+    return render(request, 'painel/gerencial.html', indicadores_gerenciais())
 
 
 @login_required
-def painel_principal(request):
-    # Clientes não têm permissão para acessar o dashboard interno
-    if verificar_grupo(request.user, 'cliente'):
+@require_GET
+def perfil(request, grupo, rotulo):
+    if not verificar_grupo(request.user, grupo):
         raise PermissionDenied
-    
-    contexto = {
-        'usuarios': Usuario.objects.all()
-    }
-    return render(request, 'painel/home.html', contexto)
+    return render(request, 'painel/perfil.html', {'rotulo': rotulo})
 
 
 @login_required
-def view_administrador(request):
+@require_http_methods(['GET', 'POST'])
+def administrador(request):
     if not verificar_grupo(request.user, 'administradores'):
         raise PermissionDenied
+    if not request.user.is_superuser:
+        if request.method == 'POST':
+            raise PermissionDenied
+        return render(request, 'painel/perfil.html', {'rotulo': 'Administração'})
 
+    usuarios = User.objects.order_by('username')
+    grupos = Group.objects.order_by('name')
     if request.method == 'POST':
-        usuarios = Usuario.objects.all()
-
+        grupos_por_id = {str(grupo.pk): grupo for grupo in grupos}
+        alteracoes = []
         for usuario in usuarios:
-            novo_grupo_id = request.POST.get(f'grupo_usuario_{usuario.id}')
-            if novo_grupo_id:
-                try:
-                    grupo = Group.objects.get(id=novo_grupo_id)
-                    usuario.groups.clear()
-                    usuario.groups.add(grupo)
-                except Group.DoesNotExist:
-                    pass
-
+            grupo_id = request.POST.get(f'grupo_usuario_{usuario.pk}')
+            if grupo_id:
+                if grupo_id not in grupos_por_id:
+                    return HttpResponseBadRequest('Grupo inválido.')
+                alteracoes.append((usuario, grupos_por_id[grupo_id]))
+        with transaction.atomic():
+            for usuario, grupo in alteracoes:
+                usuario.groups.set([grupo])
         return redirect('view_administrador')
 
-    contexto = {
-        'usuarios': Usuario.objects.all(),
-        'grupos': Group.objects.all()
-    }
-    return render(request, 'painel/administrador.html', contexto)
-
-
-@login_required
-def view_diretoria(request):
-    if not verificar_grupo(request.user, 'diretoria'):
-        raise PermissionDenied
-    return render(request, 'painel/diretoria.html')
-
-
-@login_required
-def view_gerencia_geral(request):
-    if not verificar_grupo(request.user, 'gerencia_geral'):
-        raise PermissionDenied
-    return render(request, 'painel/gerencia_geral.html')
-
-
-@login_required
-def view_gerencia(request):
-    if not verificar_grupo(request.user, 'gerencia'):
-        raise PermissionDenied
-    return render(request, 'painel/gerencia.html')
-
-
-@login_required
-def view_supervisao(request):
-    if not verificar_grupo(request.user, 'supervisao'):
-        raise PermissionDenied
-    return render(request, 'painel/supervisao.html')
-
-
-@login_required
-def view_atendente(request):
-    if not verificar_grupo(request.user, 'atendente'):
-        raise PermissionDenied
-    return render(request, 'painel/atendente.html')
-
-
-@login_required
-def view_caixa(request):
-    if not verificar_grupo(request.user, 'caixa'):
-        raise PermissionDenied
-    return render(request, 'painel/caixa.html')
+    return render(request, 'painel/administrador.html', {'usuarios': usuarios, 'grupos': grupos})

@@ -1,37 +1,48 @@
-from django.core.management.base import BaseCommand
-from django.contrib.auth.models import User, Group
+﻿import warnings
+from getpass import GetPassWarning, getpass
+
+from django.contrib.auth.models import Group, User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from sistema.management.usuarios_dev import GRUPOS_DEV, exigir_ambiente_de_desenvolvimento
+
 
 class Command(BaseCommand):
-    #Cria usuários de teste para cada grupo no ambiente de desenvolvimento, não é executado pelo makemigrations ou migrate.
-    help = 'Cria usuários de teste para cada grupo no ambiente de desenvolvimento'
+    help = 'Cria contas locais de teste para os grupos de permissões.'
 
     def handle(self, *args, **options):
-        # Lista dos grupos existentes
-        nomes_grupos = ['administradores', 'diretoria', 'gerencia_geral', 'gerencia', 'supervisao', 'atendente', 'caixa', 'cliente']
-        senha_padrao = 'dev12345'
-        first_name = ['Administrador', 'Diretoria', 'Gerência Geral', 'Gerência', 'Supervisão', 'Atendente', 'Caixa','Cliente']
+        exigir_ambiente_de_desenvolvimento()
 
-        for nome in nomes_grupos:
+        for nome in GRUPOS_DEV:
             username = f'user_{nome}'
-            email = f'{nome}@dev.com'
-            first_name = nome.capitalize()
+            if User.objects.filter(username=username).exists():
+                self.stdout.write(f'Conta {username} já existe.')
+                continue
 
-            # Cria o usuário se ele não existir
-            user, created = User.objects.get_or_create(
+            usuario = User(
                 username=username,
-                defaults={'first_name': first_name, 'email': email, 'is_staff': False, 'is_active': True}
+                email=f'{nome}@dev.com',
+                first_name=nome.capitalize(),
             )
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('error', GetPassWarning)
+                    senha = getpass(f'Defina a senha de {username}: ')
+                validate_password(senha, usuario)
+            except (GetPassWarning, EOFError, KeyboardInterrupt):
+                raise CommandError('Use um terminal interativo com entrada de senha sem eco.') from None
+            except ValidationError:
+                raise CommandError(
+                    'Senha recusada. Use uma senha longa, incomum e diferente dos dados da conta.'
+                ) from None
 
-            if created:
-                user.set_password(senha_padrao)
-                user.save()
+            usuario.set_password(senha)
+            with transaction.atomic():
+                grupo, _ = Group.objects.get_or_create(name=nome)
+                usuario.save(force_insert=True)
+                usuario.groups.add(grupo)
 
-                # Associa o usuário ao grupo correspondente
-                try:
-                    grupo = Group.objects.get(name=nome)
-                    user.groups.add(grupo)
-                    self.stdout.write(self.style.SUCCESS(f'Usuário "{username}" criado e associado ao grupo: Email: {email}, Senha: {senha_padrao}'))
-                except Group.DoesNotExist:
-                    self.stdout.write(self.style.WARNING(f'Grupo "{nome}" não encontrado. Execute as migrations primeiro.'))
-            else:
-                self.stdout.write(self.style.NOTICE(f'Usuário "{username}" já existe: Email: {email}, Senha: {senha_padrao}'))
+            self.stdout.write(self.style.SUCCESS(f'Conta {username} criada no grupo {nome}.'))

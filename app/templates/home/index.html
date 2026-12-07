@@ -1,68 +1,25 @@
-<!-- templates/home/index.html -->
 {% extends 'base.html' %}
 {% load static %}
-
-{% block title %}Início | TechStore - Sua Loja de Tecnologia{% endblock title %}
-
-{% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/home.css' %}">
-{% endblock extra_css %}
-
+{% block title %}TechStore | Loja de demonstração{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/home.css' %}">{% endblock %}
 {% block content %}
-<section class="hero">
-    <h1>Bem-vindo à TechStore</h1>
-    <p>Os melhores equipamentos e acessórios de informática com preços imperdíveis e entrega rápida.</p>
-    <div class="hero-actions">
-        <a href="{% url 'catalogo' %}" class="btn-hero">Ver Catálogo Completo</a>
-    </div>
-</section>
-
-<section class="vantagens">
-    <div class="vantagem-item">
-        <h3>🚀 Entrega Ágil</h3>
-        <p>Envio rápido e seguro para todo o território nacional.</p>
-    </div>
-    <div class="vantagem-item">
-        <h3>🔒 Compra Segura</h3>
-        <p>Ambiente protegido com autenticação e validação em duas etapas.</p>
-    </div>
-    <div class="vantagem-item">
-        <h3>💳 Pagamento Flexível</h3>
-        <p>Opções via PIX instantâneo, cartão de crédito parcelado ou boleto bancário.</p>
-    </div>
-</section>
-
+<header class="hero">
+    <h1>TechStore</h1>
+    <p>Consulte preços e disponibilidade, monte seu carrinho e experimente um pedido de demonstração.</p>
+    <div class="hero-actions"><a href="{% url 'catalogo' %}" class="btn-hero">Explorar catálogo</a></div>
+</header>
+{% if categorias %}
 <section class="destaques-home">
-    <header class="secao-titulo">
-        <h2>Categorias em Alta</h2>
-        <p>Navegue pelo nosso portfólio de produtos selecionados</p>
-    </header>
+    <header class="secao-titulo"><h2>Comprar por categoria</h2></header>
     <div class="categorias-grid">
-        <article class="categoria-card">
-            <h3>Periféricos Gamer</h3>
-            <p>Teclados mecânicos, mouses de alta precisão e headsets com som surround.</p>
-            <a href="{% url 'catalogo' %}">Conferir periféricos &rarr;</a>
-        </article>
-        <article class="categoria-card">
-            <h3>Monitores & Telas</h3>
-            <p>Modelos ultrawide de alta taxa de atualização para jogos e produtividade máxima.</p>
-            <a href="{% url 'catalogo' %}">Ver monitores &rarr;</a>
-        </article>
-        <article class="categoria-card">
-            <h3>Conforto & Ergonomia</h3>
-            <p>Cadeiras ergonômicas preparadas para longas jornadas de trabalho e estudo.</p>
-            <a href="{% url 'catalogo' %}">Ver cadeiras &rarr;</a>
-        </article>
+        {% for categoria in categorias %}
+            <article class="categoria-card">
+                <h3>{{ categoria.nome }}</h3>
+                {% if categoria.descricao %}<p>{{ categoria.descricao }}</p>{% endif %}
+                <a href="{% url 'catalogo' %}?categoria={{ categoria.pk|stringformat:'d' }}" aria-label="Ver produtos de {{ categoria.nome }}">Ver produtos &rarr;</a>
+            </article>
+        {% endfor %}
     </div>
 </section>
-
-<section class="chamada-final">
-    <h2>Pronto para montar o seu setup?</h2>
-    <p>Adicione itens ao seu carrinho agora mesmo e aproveite as nossas condições especiais de lançamento.</p>
-    <a href="{% url 'catalogo' %}" class="btn-hero">Ir às Compras</a>
-</section>
-{% endblock content %}
-
-{% block extra_js %}
-    <script src="{% static 'js/home.js' %}"></script>
-{% endblock extra_js %}
+{% endif %}
+{% endblock %}

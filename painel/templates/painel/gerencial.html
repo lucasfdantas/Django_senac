@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Painel gerencial{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/painel.css' %}">{% endblock %}
+{% block content %}
+<section class="painel-gerencial">
+    <h1>Painel gerencial</h1>
+    <h2>Estoque</h2>
+    <dl class="metricas">
+        <div><dt>Total de produtos</dt><dd>{{ total_produtos }}</dd></div>
+        <div><dt>Produtos ativos</dt><dd>{{ produtos_ativos }}</dd></div>
+        <div><dt>Produtos inativos</dt><dd>{{ produtos_inativos }}</dd></div>
+        <div><dt>Estoque no mínimo ou abaixo</dt><dd>{{ estoque_baixo }}</dd></div>
+    </dl>
+    <h2>Pedidos por status</h2>
+    <dl class="metricas">
+        {% for rotulo, quantidade in pedidos_por_status %}
+        <div><dt>{{ rotulo }}</dt><dd>{{ quantidade }}</dd></div>
+        {% endfor %}
+    </dl>
+    {% if user.is_staff %}<p><a href="{% url 'admin:index' %}">Abrir administração da loja</a></p>{% endif %}
+</section>
+{% endblock %}

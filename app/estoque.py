@@ -1,0 +1,101 @@
+from uuid import NAMESPACE_URL, uuid5
+
+from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
+
+from .models import MovimentacaoEstoque, Pedido, Produto
+
+Tipo = MovimentacaoEstoque.Tipo
+LIMITE_SALDO = 2**31 - 1
+
+
+def cliente_do_painel(usuario):
+    return not usuario.is_superuser and usuario.groups.filter(name='cliente').exists()
+
+
+class EstoqueInvalido(ValueError):
+    pass
+
+
+class ConflitoMovimentacao(EstoqueInvalido):
+    pass
+
+
+def chave_pedido(pedido_id, produto_id, tipo):
+    return uuid5(NAMESPACE_URL, f'techstore:estoque:{pedido_id}:{produto_id}:{tipo}')
+
+
+@transaction.atomic
+def movimentar(*, produto_id, tipo, quantidade, chave, motivo, responsavel=None, pedido=None):
+    """Nos ajustes, quantidade é o saldo contado. O histórico guarda a diferença."""
+    motivo = motivo.strip()
+    if not motivo or len(motivo) > 300:
+        raise EstoqueInvalido('Informe um motivo de até 300 caracteres.')
+    if tipo not in Tipo.values or (pedido is not None) != (tipo in (Tipo.PEDIDO, Tipo.CANCELAMENTO)):
+        raise EstoqueInvalido('Tipo ou referência de pedido inválida.')
+    minimo = 0 if tipo == Tipo.AJUSTE else 1
+    if type(quantidade) is not int or not minimo <= quantidade <= LIMITE_SALDO:
+        raise EstoqueInvalido('Quantidade fora do intervalo permitido.')
+
+    produtos = Produto.objects.filter(pk=produto_id)
+    # A primeira instrução é uma escrita. SQLite serializa escritores e
+    # PostgreSQL adquire o bloqueio da linha antes da leitura do saldo.
+    if not produtos.update(estoque=F('estoque')):
+        raise EstoqueInvalido('Produto não encontrado.')
+    anterior = MovimentacaoEstoque.objects.filter(chave=chave).first()
+    if anterior:
+        valor = anterior.saldo_posterior if tipo == Tipo.AJUSTE else anterior.quantidade
+        if (anterior.produto_id, anterior.tipo, valor, anterior.motivo, anterior.responsavel_id,
+            anterior.pedido_id) != (produto_id, tipo, quantidade, motivo,
+                                    getattr(responsavel, 'pk', None), getattr(pedido, 'pk', None)):
+            raise ConflitoMovimentacao('Identificador já utilizado em outra movimentação.')
+        return anterior, False
+
+    produto = produtos.get()
+    if tipo == Tipo.PEDIDO and not produto.ativo:
+        raise EstoqueInvalido('O produto do pedido está inativo.')
+    if tipo == Tipo.AJUSTE:
+        novo = quantidade
+    elif tipo in (Tipo.SAIDA, Tipo.PEDIDO):
+        novo = produto.estoque - quantidade
+    else:
+        novo = produto.estoque + quantidade
+    if not 0 <= novo <= LIMITE_SALDO:
+        raise EstoqueInvalido('Saldo insuficiente ou fora do limite permitido.')
+    if novo == produto.estoque:
+        raise EstoqueInvalido('O saldo contado já é igual ao saldo atual.')
+    produtos.update(estoque=novo, atualizado_em=timezone.now())
+    registro = MovimentacaoEstoque.objects.create(
+        produto=produto, tipo=tipo, quantidade=abs(novo - produto.estoque),
+        saldo_anterior=produto.estoque, saldo_posterior=novo,
+        chave=chave, motivo=motivo, responsavel=responsavel, pedido=pedido,
+    )
+    return registro, True
+
+
+@transaction.atomic
+def cancelar_pedido(pedido_id, responsavel):
+    pedidos = Pedido.objects.filter(pk=pedido_id)
+    alterado = pedidos.filter(status='pendente').update(status='cancelado')
+    pedido = pedidos.get()
+    if not alterado and pedido.status != 'cancelado':
+        raise EstoqueInvalido('Somente pedidos pendentes podem ser cancelados.')
+
+    baixas = list(MovimentacaoEstoque.objects.filter(
+        pedido=pedido, tipo=Tipo.PEDIDO,
+    ).order_by('produto_id'))
+    itens = list(pedido.itens.values_list('produto_id', 'quantidade'))
+    if not baixas or set(itens) != {(baixa.produto_id, baixa.quantidade) for baixa in baixas} or len(itens) != len(baixas):
+        raise EstoqueInvalido('O pedido não possui um histórico completo de baixas. Revise o saldo manualmente.')
+    if not alterado:
+        if MovimentacaoEstoque.objects.filter(pedido=pedido, tipo=Tipo.CANCELAMENTO).count() != len(baixas):
+            raise EstoqueInvalido('O pedido cancelado não possui reposição comprovada.')
+        return pedido, False
+    for baixa in baixas:
+        movimentar(
+            produto_id=baixa.produto_id, tipo=Tipo.CANCELAMENTO, quantidade=baixa.quantidade,
+            chave=chave_pedido(pedido.pk, baixa.produto_id, Tipo.CANCELAMENTO),
+            motivo='Cancelamento de pedido pendente.', responsavel=responsavel, pedido=pedido,
+        )
+    return pedido, True

@@ -1,10 +1,31 @@
 # Arquitetura atual
 
+## Painel gerencial React
+
+O frontend em `frontend/` usa React, TypeScript e Vite. A interface em `/gestao/` consulta a API DRF usando URLs relativas. Em desenvolvimento, o Vite encaminha API e páginas de autenticação ao Django preservando o Host. Para produção, o desenho prevê servir `frontend/dist/` em `/gestao/` e encaminhar a API e demais rotas ao Django na mesma origem.
+
+| Endpoint em `/api/v1/` | Acesso |
+| --- | --- |
+| `me/` e `me/permissoes/` | Sessão do usuário com MFA confirmado. |
+| `gerencial/indicadores/` | MFA e permissões `app.view_produto` e `app.view_pedido`. |
+| `produtos/` | MFA e permissão `app.view_produto`. Paginação e filtro `estoque_baixo=1`. |
+| `categorias/` | MFA e permissão `app.view_categoria`. Lista paginada. |
+
+A API usa autenticação por sessão e respostas privadas sem cache. O Django estabelece a marca de MFA após o segundo fator e renova a sessão. O login do Django Admin sozinho exige confirmação adicional para acessar o painel. As permissões são verificadas em cada chamada. Os indicadores compartilham a mesma consulta do painel HTML, e a serialização de produtos exclui o preço de custo.
+
+### Cadastro de produtos e categorias
+
+As coleções `produtos/` e `categorias/` aceitam GET paginado e POST. Os detalhes `produtos/<id>/` e `categorias/<id>/` aceitam GET e PATCH. Além da permissão de consulta, o POST exige `add` e o PATCH exige `change` do modelo correspondente. A API cadastral oferece desativação de produtos pelo campo `ativo`. Produtos novos começam com saldo zero e alterações cadastrais salvam apenas os campos enviados, preservando o saldo atualizado pelo checkout. O preço de custo é aceito na gravação e omitido das respostas.
+
+Use `q` para buscar nome ou SKU em produtos e nome em categorias. A lista de produtos aceita `categoria=<id>`, `ativo=0|1` e `estoque_baixo=1`. O upload usa multipart e a mesma sanitização de imagens do Django Admin. O React busca o token mascarado em `me/csrf/` e o envia em `X-CSRFToken` com a sessão Django. O cadastro de produtos no React usa a permissão de consulta de categorias para preencher o seletor.
+
+As páginas `/gestao/produtos/` e `/gestao/categorias/` usam o mesmo layout da visão geral. Ao servir o build, configure o retorno do `index.html` para as rotas internas sob `/gestao/`.
+
 O sistema é um monólito Django com HTML renderizado no servidor e JavaScript por página. `manage.py` usa `sistema/settings.py`. O roteamento fica em `sistema/urls.py`, com entradas WSGI e ASGI disponíveis em `sistema/`.
 
 | Componente | Responsabilidade atual |
 | --- | --- |
-| `app/` | Páginas públicas, catálogo em HTML, carrinho, checkout, pagamento simulado e modelos de pedido. |
+| `app/` | Páginas públicas, catálogo persistido, carrinho, checkout, pagamento simulado e modelos de pedido. |
 | `cadastro/` | Cadastro, grupo inicial de cliente e confirmação do endereço de e-mail. |
 | `login/` | Login, segunda etapa por código, logout e redirecionamento por grupo. |
 | `painel/` | Views de perfis internos e atribuição de grupos. |
@@ -13,24 +34,44 @@ O sistema é um monólito Django com HTML renderizado no servidor e JavaScript p
 
 ## Fluxo de compra
 
-1. O navegador renderiza cartões fixos do catálogo. O JavaScript envia ID, nome, preço e quantidade para a view de adição, com token CSRF.
-2. A view guarda os itens na sessão. Um processador de contexto alimenta o contador da barra de navegação.
-3. A listagem calcula o total, grava esse valor na sessão e oferece o link de checkout.
-4. O checkout exige autenticação e cria pedido e itens dentro de `transaction.atomic()`. Em seguida, o usuário escolhe um método de pagamento simulado.
-5. As views de pagamento e sucesso consultam o pedido pelo ID e pelo nome de usuário gravado.
+1. A página do catálogo consulta produtos ativos pelo ORM. Busca, categoria e página são parâmetros de leitura. A mídia dos produtos usa armazenamento local no desenvolvimento.
+2. O navegador envia o ID e a quantidade por POST com CSRF. A sessão guarda esses dois dados e uma chave única de confirmação. O resumo consulta preço e disponibilidade a cada leitura.
+3. O checkout exige conta autenticada e POST. Dentro de uma transação, cria o pedido, abate o saldo disponível com atualização condicional, grava os itens pelo preço atual e calcula o total em Decimal. Se faltar uma unidade em qualquer item, toda a transação é revertida.
+4. O identificador único do checkout permite recuperar o mesmo pedido em um reenvio. O comprador só consulta os próprios pedidos. A escolha simulada de Pix, cartão ou boleto mantém o pedido pendente.
 
 ## Identidade e acesso
 
-O cadastro usa `User` e `Group` do Django. Cria uma conta inativa e associa o grupo `cliente`. A ativação usa um token Django. O login confere e-mail e senha, cria um `TwoFactorCode` associado ao usuário e guarda seu ID na sessão pré-autenticação. A sessão autenticada é criada após a confirmação do código. O painel consulta grupos pelo nome e o Admin usa os controles nativos do Django.
+O cadastro usa `User` e `Group` do Django. Cria uma conta inativa e associa o grupo `cliente`. A ativação usa um token Django. O login confere e-mail e senha, cria um `TwoFactorCode` associado ao usuário e guarda o ID do desafio na sessão pré-autenticação. A sessão autenticada é criada após a confirmação do código. As páginas legadas de perfil consultam grupos pelo nome. O painel gerencial verifica permissões de consulta no backend, e o Admin usa os controles nativos do Django.
 
 ## Persistência
 
 | Registro | Estrutura atual |
 | --- | --- |
-| `Pedido` | Nome de usuário textual, total decimal, status, método e data de criação. |
-| `ItemPedido` | FK para pedido com remoção em cascata, nome, preço unitário e quantidade. Um pedido possui vários itens. |
-| `TwoFactorCode` | FK para usuário com remoção em cascata, código, data e indicador de uso. |
-| Sessão | Backend padrão em banco de dados, com carrinho e estado temporário de autenticação. |
-| Produtos e pagamentos | O catálogo usa dados fixos. As informações de pagamento ficam no pedido e seguem regras simuladas. |
+| `Categoria` e `Produto` | Cada produto pertence a uma categoria e tem SKU único, preços decimais, estoque atual e mínimo, situação e datas. O Admin valida e regrava as imagens enviadas. |
+| `Pedido` | Vínculo com o comprador, nome histórico, chave única de confirmação, total, status, método e data. |
+| `ItemPedido` | Vínculos com pedido e produto, nome e preço praticados na compra e quantidade. O produto pode estar ausente nos itens anteriores à migração do catálogo. |
+| `TwoFactorCode` | Desafio de autenticação por usuário com prazo de validade e registro de uso. |
+| Sessão | Carrinho, versão da confirmação e estado temporário da autenticação. |
 
-O SQLite é configurado na raiz. O histórico de esquema inclui duas migrações de `app` e uma de `login`, além das migrações dos componentes nativos do Django. As views lidam diretamente com ORM, sessão e regras de negócio. O primeiro limite a reforçar é a criação de pedidos, onde preço, total e itens devem ser consistentes.
+O SQLite na raiz é o banco de desenvolvimento. O painel exige as permissões de consulta de produtos e de pedidos. Seu indicador de estoque baixo contabiliza produtos cujo saldo é igual ou inferior ao mínimo, inclusive inativos. A migração 0003 preserva os registros anteriores e tenta vincular pedidos legados ao comprador pelo nome de usuário e data da conta. Pedidos sem correspondência permanecem disponíveis à administração.
+
+O comando de demonstração usa os SKUs como identificadores estáveis. Registra entradas apenas para produtos novos com saldo inicial positivo. Repetir a carga preserva estoques e preços editados. O fluxo financeiro é demonstrativo.
+
+## Movimentações de estoque
+
+A migração `0004_movimentacao_estoque` cria o histórico e mantém os saldos existentes. O saldo registrado antes da implantação é a base de partida. A primeira movimentação captura esse saldo no campo `saldo_anterior` e o serviço registra as mudanças posteriores.
+
+Entradas e saídas recebem a quantidade movimentada. Ajustes recebem o saldo contado e gravam a diferença. O serviço bloqueia o produto com uma escrita antes de ler o saldo. A atualização e o histórico usam a mesma transação. A chave UUID identifica a operação e um reenvio com os mesmos dados retorna a movimentação original. A reutilização da chave com dados diferentes retorna HTTP 409.
+
+O checkout registra saída por pedido dentro da transação existente. O cancelamento muda um pedido pendente e repõe somente as baixas comprovadas pelo histórico, na mesma transação. Pedidos legados sem esse histórico exigem conciliação manual. A segunda confirmação de um cancelamento registrado retorna o mesmo estado.
+
+Todas as rotas a seguir usam a base `/api/v1/`, sessão Django e MFA. POST exige CSRF. Clientes ficam fora do módulo. A atribuição de permissões continua explícita por conta ou grupo.
+
+| Rotas | Permissões |
+| --- | --- |
+| GET `estoque/` e `estoque/baixo/` | `app.view_produto` |
+| GET `estoque/movimentacoes/` | `app.view_movimentacaoestoque` |
+| POST `estoque/entradas/`, `estoque/saidas/` e `estoque/ajustes/` | `app.view_produto` e `app.add_movimentacaoestoque` |
+| POST `pedidos/<id>/cancelar/` | `app.view_pedido` e `app.cancelar_pedido_estoque` |
+
+As consultas são paginadas. Os filtros de saldo aceitam `produto` e `q`. O histórico também aceita `tipo`, `inicio` e `fim` em datas ISO para o fuso do Django. Os registros históricos têm acesso somente de leitura pelo Django Admin e pela API. O saldo aparece como somente leitura no cadastro do produto.

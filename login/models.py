@@ -1,11 +1,11 @@
-import random
+import secrets
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from datetime import timedelta
 
 def gerar_codigo():
-    return f"{random.randint(100000, 999999)}"
+    return f"{100000 + secrets.randbelow(900000)}"
 
 class TwoFactorCode(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='mfa_codes')
@@ -23,4 +23,4 @@ class TwoFactorCode(models.Model):
         self.save()
 
     def __str__(self):
-        return f"{self.user.username} - {self.code}"
+        return f"Desafio de autenticação #{self.pk}"

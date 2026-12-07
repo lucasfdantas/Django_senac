@@ -1,39 +1,25 @@
-<!-- templates/base.html -->
 {% load static %}
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Home{% endblock title %}</title>
-
-    <!-- Folha de estilo global -->
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}TechStore{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
-
-    <!-- Bloco opcional para CSS exclusivo de páginas filhas -->
-    {% block extra_css %}{% endblock extra_css %}
+    {% block extra_css %}{% endblock %}
 </head>
 <body>
-
+    <a class="atalho" href="#conteudo">Ir para o conteúdo</a>
     {% include 'include/navbar.html' %}
-
-    <main class="container">
+    <main class="container" id="conteudo">
         {% if messages %}
-        <div class="messages">
-            {% for message in messages %}
-                <div class="alert alert-{{ message.tags }}">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-        {% block content %}{% endblock content %}
+            <div class="messages" role="status">
+                {% for message in messages %}<p class="alert alert-{{ message.tags }}">{{ message }}</p>{% endfor %}
+            </div>
+        {% endif %}
+        {% block content %}{% endblock %}
     </main>
-
     {% include 'include/footer.html' %}
-
-    <!-- Script JS global -->
-    <script src="{% static 'js/main.js' %}"></script>
-    {% block extra_js %}{% endblock extra_js %}
+    {% block extra_js %}{% endblock %}
 </body>
 </html>

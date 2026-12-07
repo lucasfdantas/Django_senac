@@ -1,95 +1,86 @@
-from django.shortcuts import render, redirect
-from django.contrib.auth.models import User
-from django.contrib import messages
-from django.core.mail import send_mail
-from django.contrib.sites.shortcuts import get_current_site
-from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
-from django.utils.encoding import force_bytes, force_str
-from django.contrib.auth.tokens import default_token_generator
-from django.urls import reverse
 import uuid
+
+from django import forms
+from django.contrib import messages
 from django.contrib.auth.models import Group, User
-from django.contrib.auth.views import redirect_to_login
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import send_mail
+from django.db import transaction
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_http_methods
 
 
+class CadastroForm(forms.Form):
+    usuario = forms.CharField(max_length=150, label='Nome')
+    email = forms.EmailField(max_length=254, label='E-mail')
+    senha = forms.CharField(strip=False)
+    confirmar_senha = forms.CharField(strip=False)
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('Este e-mail já está cadastrado.')
+        return email
+
+    def clean(self):
+        dados = super().clean()
+        senha = dados.get('senha')
+        if senha:
+            if senha != dados.get('confirmar_senha'):
+                self.add_error('confirmar_senha', 'As senhas não coincidem.')
+            usuario = User(first_name=dados.get('usuario', ''), email=dados.get('email', ''))
+            validate_password(senha, usuario)
+        return dados
 
 
+@sensitive_post_parameters('senha', 'confirmar_senha')
+@require_http_methods(['GET', 'POST'])
 def cadastro(request):
-    if request.method == "POST":
-        username = request.POST.get("usuario")
-        email = request.POST.get("email")
-        senha = request.POST.get("senha")
-        confirmar_senha = request.POST.get("confirmar_senha")
-
-        # --- VALIDAÇÕES ---
-        if senha != confirmar_senha:
-            messages.error(request, "As senhas não coincidem.")
-            return render(request, "cadastro/cadastro.html")
-
-        if len(senha) < 8:
-            messages.error(request, "A senha deve ter pelo menos 8 caracteres.")
-            return render(request, "cadastro/cadastro.html")
-
-        if User.objects.filter(email=email).exists():
-            messages.error(request, "Este e-mail já está cadastrado.")
-            return render(request, "cadastro/cadastro.html")
-
-        # --- CRIAÇÃO DO USUÁRIO ---
-        username_unico = uuid.uuid4().hex[:30]
-
-        user = User.objects.create_user(
-            username=username_unico,
-            email=email,
-            password=senha,
-            first_name=username,
-            is_active=False,
-        )
-        
-        # Adiciona ao grupo 'cliente' automaticamente (cria o grupo se não existir)
-        grupo_cliente, _ = Group.objects.get_or_create(name='cliente')
-        user.groups.add(grupo_cliente)
-        
-        # --- ENVIO DO LINK DE ATIVAÇÃO ---
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = default_token_generator.make_token(user)
-
-        relative_link = reverse("ativar_conta", kwargs={"uidb64": uid, "token": token})
-        
-        # Detecta protocolo (http ou https) e domínio automaticamente (localhost:8000 em dev)
-        domain = get_current_site(request).domain
-        activation_url = f"http://localhost:8000/{relative_link}"
-
-        assunto = "Confirme seu e-mail de cadastro"
-        mensagem = (
-            f"Olá, {user.first_name}!\n\n"
-            f"Por favor, clique no link abaixo para ativar sua conta:\n\n"
-            f"{activation_url}\n\n"
-            f"Se você não solicitou este cadastro, ignore este e-mail."
-        )
-        
-        send_mail(assunto, mensagem, None, [user.email], fail_silently=False)
-
-        messages.success(
-            request,
-            "Cadastro realizado! Enviamos um link de ativação para o seu e-mail.",
-        )
-        return redirect("login")
-
-    return render(request, "cadastro/cadastro.html")
+    if request.method == 'POST':
+        form = CadastroForm(request.POST)
+        if form.is_valid():
+            dados = form.cleaned_data
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=uuid.uuid4().hex[:30], email=dados['email'],
+                    password=dados['senha'], first_name=dados['usuario'], is_active=False,
+                )
+                grupo, _ = Group.objects.get_or_create(name='cliente')
+                user.groups.add(grupo)
+                caminho = reverse('ativar_conta', kwargs={
+                    'uidb64': urlsafe_base64_encode(force_bytes(user.pk)),
+                    'token': default_token_generator.make_token(user),
+                })
+                link = request.build_absolute_uri(caminho)
+                send_mail('Confirme seu e-mail de cadastro',
+                          f'Olá, {user.first_name}!\n\nConfirme sua conta em {link}',
+                          None, [user.email])
+            messages.success(request, 'Cadastro realizado. Verifique seu e-mail para ativar a conta.')
+            return redirect('login')
+        for erros in form.errors.values():
+            for erro in erros:
+                messages.error(request, erro)
+    return render(request, 'cadastro/cadastro.html')
 
 
+@require_http_methods(['GET', 'POST'])
 def ativar_conta(request, uidb64, token):
     try:
         uid = force_str(urlsafe_base64_decode(uidb64))
-        user = User.objects.get(pk=uid)
+        user = User.objects.get(pk=uid, is_active=False)
     except (TypeError, ValueError, OverflowError, User.DoesNotExist):
         user = None
-
-    if user is not None and default_token_generator.check_token(user, token):
+    if user is None or not default_token_generator.check_token(user, token):
+        messages.error(request, 'O link de ativação é inválido ou expirou.')
+        return redirect('login')
+    if request.method == 'POST':
         user.is_active = True
-        user.save()
-        messages.success(request, "Sua conta foi ativada com sucesso! Você já pode fazer login.")
-    else:
-        messages.error(request, "O link de ativação é inválido ou expirou.")
-        
-    return redirect("login")
+        user.save(update_fields=['is_active'])
+        messages.success(request, 'Conta ativada. Você já pode entrar.')
+        return redirect('login')
+    return render(request, 'cadastro/ativar.html')
