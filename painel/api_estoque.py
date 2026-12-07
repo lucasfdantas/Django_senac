@@ -143,11 +143,17 @@ class CancelarPedido(APIEstoque):
     permissoes = ('app.view_pedido', CANCELAR)
 
     def post(self, request, pk):
+        dados = MotivoCancelamento(data=request.data)
+        dados.is_valid(raise_exception=True)
         try:
-            resultado, erro = executar(lambda: cancelar_pedido(pk, request.user))
+            resultado, erro = executar(lambda: cancelar_pedido(pk, request.user, dados.validated_data['motivo']))
         except Pedido.DoesNotExist as falha:
             raise NotFound('Pedido não encontrado.') from falha
         if erro is not None:
             return erro
         pedido, alterado = resultado
         return Response({'id': pedido.pk, 'status': pedido.status, 'alterado': alterado})
+
+
+class MotivoCancelamento(serializers.Serializer):
+    motivo = serializers.CharField(max_length=300)

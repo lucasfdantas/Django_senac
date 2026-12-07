@@ -29,6 +29,10 @@ O projeto Django SENAC é um portfólio profissional público. Código, document
 
 Em caso de suspeita, registre o tipo de dado, o caminho e o commit, omitindo o valor. Revogue ou rotacione qualquer segredo exposto que esteja em uso, avalie as sessões, os tokens e os ambientes afetados e corrija a configuração atual. Avalie a limpeza do histórico separadamente, com autorização explícita e considerando cópias já distribuídas. [Orientação do GitHub sobre dados sensíveis](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
 
+## Central de pedidos
+
+As rotas administrativas de pedidos exigem sessão e MFA. O backend aplica permissões distintas para consulta, cancelamento, histórico e exportação. Os históricos de pedidos são somente leitura no Admin. A exportação limita a quantidade de registros, exclui dados do comprador e neutraliza conteúdo textual interpretável como fórmula. Os motivos de cancelamento devem descrever a ação operacional com dados mínimos.
+
 ## Critérios de conclusão
 
 Uma funcionalidade só está concluída quando atende aos requisitos definidos, possui validações adequadas e testes automatizados proporcionais aos riscos, passou por revisão de segurança, evita a exposição de dados e está documentada. Para fluxos protegidos, cubra nos testes casos de acesso permitido, acesso negado e dados inválidos relevantes.

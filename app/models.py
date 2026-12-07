@@ -92,6 +92,30 @@ class ItemPedido(models.Model):
         return self.preco * self.quantidade
 
 
+class HistoricoPedido(models.Model):
+    pedido = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name='historico')
+    anterior = models.CharField(max_length=20, choices=Pedido.STATUS_CHOICES, blank=True)
+    novo = models.CharField(max_length=20, choices=Pedido.STATUS_CHOICES)
+    responsavel = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
+    motivo = models.CharField(max_length=300)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    chave = models.UUIDField(unique=True, editable=False)
+
+    class Meta:
+        ordering = ['criado_em', 'pk']
+        permissions = [('exportar_pedidos', 'Pode exportar relatórios de pedidos')]
+        constraints = [
+            models.UniqueConstraint(fields=['pedido', 'novo'], name='pedido_situacao_evento_unico'),
+            models.CheckConstraint(
+                condition=~models.Q(motivo='') & (
+                    models.Q(anterior='', novo='pendente') |
+                    models.Q(anterior='pendente', novo='cancelado')
+                ),
+                name='pedido_situacao_evento_valido',
+            ),
+        ]
+
+
 class MovimentacaoEstoque(models.Model):
     class Tipo(models.TextChoices):
         ENTRADA = 'entrada', 'Entrada'

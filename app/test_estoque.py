@@ -144,8 +144,10 @@ class EstoqueTestes(TestCase):
             content_type__app_label='app', codename__in=['view_pedido', 'cancelar_pedido_estoque'],
         ))
         self.assertEqual(cliente.post(url).status_code, 403)
-        self.assertTrue(cliente.post(url, headers=headers).json()['alterado'])
-        self.assertFalse(cliente.post(url, headers=headers).json()['alterado'])
+        self.assertEqual(cliente.post(url, headers=headers).status_code, 400)
+        dados = {'motivo': 'Cancelamento solicitado no teste.'}
+        self.assertTrue(cliente.post(url, dados, headers=headers).json()['alterado'])
+        self.assertFalse(cliente.post(url, dados, headers=headers).json()['alterado'])
 
     def test_admin_historico_exige_mfa_e_bloqueia_edicao(self):
         registro, _ = self.mover(Tipo.ENTRADA, 1)

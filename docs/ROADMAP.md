@@ -15,4 +15,6 @@ Associe cada entrega a uma mudança pequena, testes e uma explicação da decis�
 
 ## Execução local no Windows
 
+A Sprint 05 entrega a central administrativa de pedidos, o histórico de situações, a exportação CSV e o cancelamento com reposição rastreável. A confirmação financeira depende da futura integração com o provedor prevista na etapa de pagamento.
+
 Siga os [comandos do README](../README.md#executar-localmente-no-windows). O MVP local contempla as etapas de catálogo, controle de estoque, checkout e indicadores gerenciais. A integração financeira real permanece planejada.

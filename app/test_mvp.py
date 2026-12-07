@@ -255,6 +255,11 @@ class GestaoTestes(TestCase):
             self.usuario.user_permissions.add(Permission.objects.get(
                 content_type__app_label='app', codename=f'view_{modelo._meta.model_name}',
             ))
+            if modelo is Pedido:
+                self.assertEqual(self.client.get(url).status_code, 403)
+                sessao = self.client.session
+                sessao['usuario_mfa_confirmado'] = self.usuario.pk
+                sessao.save()
             self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_formulario_admin_valida_arquivo_por_conteudo_e_extensao(self):

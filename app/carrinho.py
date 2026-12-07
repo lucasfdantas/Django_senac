@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from django.db import transaction
 from .estoque import EstoqueInvalido, Tipo, chave_pedido, movimentar
-from .models import ItemPedido, Pedido, Produto
+from .models import HistoricoPedido, ItemPedido, Pedido, Produto
 
 
 class CarrinhoInvalido(ValueError):
@@ -92,4 +92,8 @@ def criar_pedido(comprador, quantidades, chave):
     ItemPedido.objects.bulk_create(itens)
     pedido.total = total
     pedido.save(update_fields=['total'])
+    HistoricoPedido.objects.create(
+        pedido=pedido, anterior='', novo='pendente', responsavel=comprador,
+        motivo='Pedido criado pelo checkout.', chave=chave,
+    )
     return pedido

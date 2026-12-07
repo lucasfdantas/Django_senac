@@ -75,3 +75,22 @@ Todas as rotas a seguir usam a base `/api/v1/`, sessão Django e MFA. POST exige
 | POST `pedidos/<id>/cancelar/` | `app.view_pedido` e `app.cancelar_pedido_estoque` |
 
 As consultas são paginadas. Os filtros de saldo aceitam `produto` e `q`. O histórico também aceita `tipo`, `inicio` e `fim` em datas ISO para o fuso do Django. Os registros históricos têm acesso somente de leitura pelo Django Admin e pela API. O saldo aparece como somente leitura no cadastro do produto.
+
+## Central administrativa de pedidos
+
+A migração `0005_historico_pedido` cria um registro de situações para pedidos existentes e futuros. Somente eventos ocorridos após a migração são registrados. A criação pelo checkout usa a chave do checkout. O cancelamento reutiliza o serviço de estoque e registra um único evento, com chave determinística por pedido. Situação, saldo e histórico são gravados na mesma transação. Novas tentativas de cancelar um pedido já tratado retornam o estado atual e preservam o motivo original. Pedidos sem comprovação integral das baixas exigem conciliação antes de automatizar a reposição.
+
+| Rota sob `/api/v1/` | Permissões |
+| --- | --- |
+| GET `pedidos/`, `pedidos/<id>/` e `pedidos/<id>/itens/` | `app.view_pedido` |
+| GET `pedidos/indicadores/` | `app.view_pedido` |
+| GET `pedidos/<id>/historico/` | Consulta e `app.view_historicopedido` |
+| GET `pedidos/<id>/estoque/` | Consulta e `app.view_movimentacaoestoque` |
+| POST `pedidos/<id>/cancelar/` com `motivo` | Consulta e `app.cancelar_pedido_estoque` |
+| GET `pedidos/exportar/` | Consulta e `app.exportar_pedidos` |
+
+O administrador pode atribuir essas permissões no Django Admin, em Usuários ou Grupos. Conceda primeiro a consulta e adicione somente as ações necessárias ao papel. Nenhum grupo recebe novas permissões pela migração. As interfaces de compra continuam limitadas ao comprador. As rotas administrativas exigem MFA e o POST exige CSRF.
+
+As listas são paginadas em 12 registros. Listagem, indicadores e CSV compartilham filtros por `numero`, `status`, `metodo` (inclusive `sem_metodo`), `inicio` e `fim` em ISO no fuso do Django. A consulta autoriza `ordem=data|-data|valor|-valor`. A contagem de itens soma as quantidades. O CSV exclui o comprador, preserva os valores registrados e exige filtros mais restritos acima de mil pedidos.
+
+Valor de pedido e receita são métricas distintas. O valor total inclui todos os pedidos selecionados, enquanto os subtotais de pendentes e cancelados são exibidos separadamente. Pedidos pagos no cadastro legado carecem de comprovação financeira. Por isso as métricas de contagem de pagamentos confirmados e receita retornam `null` até a integração com uma fonte confiável.

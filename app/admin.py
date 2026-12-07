@@ -6,7 +6,7 @@ from login.sessao import mfa_confirmado
 
 from .estoque import cliente_do_painel
 from .imagens import preparar_imagem
-from .models import Categoria, ItemPedido, MovimentacaoEstoque, Pedido, Produto
+from .models import Categoria, HistoricoPedido, ItemPedido, MovimentacaoEstoque, Pedido, Produto
 
 
 @admin.register(Categoria)
@@ -97,6 +97,19 @@ class ItemInline(SomenteConsulta, admin.TabularInline):
     extra = 0
 
 
+@admin.register(HistoricoPedido)
+class HistoricoPedidoAdmin(SomenteConsulta, admin.ModelAdmin):
+    list_display = ['pedido_id', 'anterior', 'novo', 'criado_em']
+    exclude = ['chave']
+
+    def has_view_permission(self, request, obj=None):
+        return (
+            mfa_confirmado(request)
+            and not cliente_do_painel(request.user)
+            and request.user.has_perms(('app.view_pedido', 'app.view_historicopedido'))
+        )
+
+
 @admin.register(Pedido)
 class PedidoAdmin(SomenteConsulta, admin.ModelAdmin):
     list_display = ['id', 'usuario', 'total', 'status', 'created_at']
@@ -104,3 +117,10 @@ class PedidoAdmin(SomenteConsulta, admin.ModelAdmin):
     search_fields = ['=id', 'usuario']
     exclude = ['checkout_token']
     inlines = [ItemInline]
+
+    def has_view_permission(self, request, obj=None):
+        return (
+            mfa_confirmado(request)
+            and not cliente_do_painel(request.user)
+            and request.user.has_perm('app.view_pedido')
+        )

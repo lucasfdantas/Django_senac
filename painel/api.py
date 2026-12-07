@@ -53,6 +53,7 @@ class Permissoes(APIPrivada):
         from .api_estoque import REGISTRAR, VER_HISTORICO, VER_SALDO
 
         estoque_permitido = not cliente_do_painel(request.user)
+        pedidos = estoque_permitido and request.user.has_perm('app.view_pedido')
         return Response({
             'gerencial': request.user.has_perms(PERMISSOES_GERENCIAIS),
             'produtos': request.user.has_perm('app.view_produto'),
@@ -64,6 +65,10 @@ class Permissoes(APIPrivada):
             'estoque': estoque_permitido and request.user.has_perm(VER_SALDO),
             'historico_estoque': estoque_permitido and request.user.has_perm(VER_HISTORICO),
             'movimentar_estoque': estoque_permitido and request.user.has_perms((VER_SALDO, REGISTRAR)),
+            'pedidos': pedidos,
+            'historico_pedidos': pedidos and request.user.has_perm('app.view_historicopedido'),
+            'cancelar_pedidos': pedidos and request.user.has_perm('app.cancelar_pedido_estoque'),
+            'exportar_pedidos': pedidos and request.user.has_perm('app.exportar_pedidos'),
         })
 
 

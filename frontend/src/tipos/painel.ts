@@ -4,6 +4,7 @@ export type Permissoes = {
   criar_produto: boolean; editar_produto: boolean
   criar_categoria: boolean; editar_categoria: boolean
   estoque: boolean; historico_estoque: boolean; movimentar_estoque: boolean
+  pedidos: boolean; cancelar_pedidos: boolean; historico_pedidos: boolean; exportar_pedidos: boolean
 }
 
 export type Indicadores = {
@@ -37,6 +38,22 @@ export type Movimento = {
   id: number; produto: number; produto_nome: string; tipo_nome: string; quantidade: number
   saldo_anterior: number; saldo_posterior: number; responsavel: number | null
   motivo: string; pedido: number | null; criado_em: string
+}
+
+export type StatusPedido = 'pendente' | 'pago' | 'cancelado'
+export type Pedido = {
+  id: number; created_at: string; quantidade_itens: number; total: string
+  status: StatusPedido; metodo_pagamento: string | null; pagamento_confirmado: boolean
+}
+export type PedidoDetalhe = Pedido & { cliente_id: number | null }
+export type ItemPedido = { id: number; nome: string; quantidade: number; preco: string; subtotal: string }
+export type EventoPedido = {
+  id: number; anterior: StatusPedido | ''; novo: StatusPedido; responsavel: number | null
+  motivo: string; criado_em: string
+}
+export type IndicadoresPedidos = {
+  total_pedidos: number; pendentes: number; cancelados: number; valor_pedidos: string
+  valor_pendente: string; valor_cancelado: string; pagos_confirmados: number | null; valor_confirmado: string | null
 }
 
 export type Pagina<T> = {

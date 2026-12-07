@@ -1,4 +1,5 @@
 import type { Categoria, Indicadores, Movimento, OperacaoEstoque, Pagina, Permissoes, Produto, ProdutoDetalhe, Saldo, Usuario } from '../tipos/painel'
+import type { EventoPedido, IndicadoresPedidos, ItemPedido, Pedido, PedidoDetalhe } from '../tipos/painel'
 
 export class ErroApi extends Error {
   constructor(readonly status: number, readonly codigo?: string, readonly dados?: unknown) {
@@ -6,9 +7,9 @@ export class ErroApi extends Error {
   }
 }
 
-async function requisitar<T>(rota: string, opcoes: RequestInit = {}): Promise<T> {
+async function respostaApi(rota: string, opcoes: RequestInit = {}, accept = 'application/json') {
   const headers = new Headers(opcoes.headers)
-  headers.set('Accept', 'application/json')
+  headers.set('Accept', accept)
   const resposta = await fetch('/api/v1/' + rota, {
     ...opcoes, credentials: 'same-origin', headers,
   })
@@ -16,7 +17,11 @@ async function requisitar<T>(rota: string, opcoes: RequestInit = {}): Promise<T>
     const erro: { codigo?: string } | null = await resposta.json().catch(() => null)
     throw new ErroApi(resposta.status, erro?.codigo, erro)
   }
-  return resposta.json()
+  return resposta
+}
+
+async function requisitar<T>(rota: string, opcoes: RequestInit = {}): Promise<T> {
+  return (await respostaApi(rota, opcoes)).json()
 }
 
 const consultar = <T>(rota: string, signal: AbortSignal) => requisitar<T>(rota, { signal })
@@ -68,4 +73,19 @@ export const api = {
   movimentar: (tipo: OperacaoEstoque, dados: {
     produto_id: number; quantidade: number; motivo: string; chave: string
   }) => gravar<Movimento>('estoque/' + tipo + '/', 'POST', dados),
+  pedidos: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) => consultar<Pagina<Pedido>>(
+    'pedidos/?' + new URLSearchParams({ ...filtros, page: String(pagina) }), signal),
+  indicadoresPedidos: (filtros: Record<string, string>, signal: AbortSignal) => consultar<IndicadoresPedidos>(
+    'pedidos/indicadores/?' + new URLSearchParams(filtros), signal),
+  pedido: (id: string, signal: AbortSignal) => consultar<PedidoDetalhe>('pedidos/' + id + '/', signal),
+  itensPedido: (id: string, pagina: number, signal: AbortSignal) =>
+    consultar<Pagina<ItemPedido>>('pedidos/' + id + '/itens/?page=' + pagina, signal),
+  historicoPedido: (id: string, pagina: number, signal: AbortSignal) =>
+    consultar<Pagina<EventoPedido>>('pedidos/' + id + '/historico/?page=' + pagina, signal),
+  estoquePedido: (id: string, pagina: number, signal: AbortSignal) =>
+    consultar<Pagina<Movimento>>('pedidos/' + id + '/estoque/?page=' + pagina, signal),
+  cancelarPedido: (id: string, motivo: string) => gravar<{ alterado: boolean }>(
+    'pedidos/' + id + '/cancelar/', 'POST', { motivo }),
+  exportarPedidos: async (filtros: Record<string, string>) =>
+    (await respostaApi('pedidos/exportar/?' + new URLSearchParams(filtros))).blob(),
 }

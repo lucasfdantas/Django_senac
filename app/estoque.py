@@ -4,7 +4,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from .models import MovimentacaoEstoque, Pedido, Produto
+from .models import HistoricoPedido, MovimentacaoEstoque, Pedido, Produto
 
 Tipo = MovimentacaoEstoque.Tipo
 LIMITE_SALDO = 2**31 - 1
@@ -75,7 +75,10 @@ def movimentar(*, produto_id, tipo, quantidade, chave, motivo, responsavel=None,
 
 
 @transaction.atomic
-def cancelar_pedido(pedido_id, responsavel):
+def cancelar_pedido(pedido_id, responsavel, motivo='Cancelamento de pedido pendente.'):
+    motivo = motivo.strip()
+    if not motivo or len(motivo) > 300:
+        raise EstoqueInvalido('Informe um motivo de até 300 caracteres.')
     pedidos = Pedido.objects.filter(pk=pedido_id)
     alterado = pedidos.filter(status='pendente').update(status='cancelado')
     pedido = pedidos.get()
@@ -96,6 +99,10 @@ def cancelar_pedido(pedido_id, responsavel):
         movimentar(
             produto_id=baixa.produto_id, tipo=Tipo.CANCELAMENTO, quantidade=baixa.quantidade,
             chave=chave_pedido(pedido.pk, baixa.produto_id, Tipo.CANCELAMENTO),
-            motivo='Cancelamento de pedido pendente.', responsavel=responsavel, pedido=pedido,
+            motivo=motivo, responsavel=responsavel, pedido=pedido,
         )
+    HistoricoPedido.objects.create(
+        pedido=pedido, anterior='pendente', novo='cancelado', responsavel=responsavel,
+        motivo=motivo, chave=uuid5(NAMESPACE_URL, f'techstore:pedido:{pedido.pk}:cancelado'),
+    )
     return pedido, True

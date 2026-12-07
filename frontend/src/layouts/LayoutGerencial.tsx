@@ -13,6 +13,7 @@ export function LayoutGerencial({ usuario, permissoes, children }: {
         {permissoes?.produtos && <a href="/gestao/produtos/">Produtos</a>}
         {permissoes?.categorias && <a href="/gestao/categorias/">Categorias</a>}
         {(permissoes?.estoque || permissoes?.historico_estoque) && <a href="/gestao/estoque/">Estoque</a>}
+        {permissoes?.pedidos && <a href="/gestao/pedidos/">Pedidos</a>}
       </nav>}
     </aside>
     <div className="corpo">

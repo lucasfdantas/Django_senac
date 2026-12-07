@@ -131,6 +131,12 @@ Pelo menu lateral, abra **Produtos** ou **Categorias**. A consulta exige a permi
 
 Após executar `local.py migrate`, abra [Estoque](http://127.0.0.1:5173/gestao/estoque/). Use **Movimentar** na linha do produto para registrar uma entrada, saída ou contagem de inventário. Para ajustes, informe o saldo contado. Os acessos de consulta, histórico, movimentação e cancelamento são descritos em [Arquitetura](docs/ARQUITETURA.md#movimentações-de-estoque).
 
+### Central de pedidos
+
+Após executar `local.py migrate`, acesse [Pedidos](http://127.0.0.1:5173/gestao/pedidos/) com uma conta autorizada e confirme o MFA. Use os filtros para consultar pedidos e exportar até mil registros por arquivo CSV. O detalhe mostra os preços registrados na compra e, conforme as permissões, histórico, estoque relacionado e cancelamento com motivo obrigatório.
+
+Os indicadores mostram valores dos pedidos. A confirmação financeira permanece indisponível enquanto a loja opera em modo de demonstração. Consulte [rotas e permissões](docs/ARQUITETURA.md#central-administrativa-de-pedidos).
+
 ### Fluxo da loja
 
 - Usuário acessa a página inicial e navega pelo catálogo

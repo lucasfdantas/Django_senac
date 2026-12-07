@@ -26,7 +26,8 @@ def indicadores_gerenciais():
     )
     contagens = dict(Pedido.objects.values_list('status').annotate(quantidade=Count('pk')))
     indicadores['pedidos_por_status'] = [
-        (rotulo, contagens.get(status, 0)) for status, rotulo in Pedido.STATUS_CHOICES
+        ('Pago no cadastro legado' if status == 'pago' else rotulo, contagens.get(status, 0))
+        for status, rotulo in Pedido.STATUS_CHOICES
     ]
     return indicadores
 
