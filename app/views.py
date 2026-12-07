@@ -163,7 +163,7 @@ def pagamento_pedido(request, pedido_id):
         return redirect('sucesso_pedido', pedido_id=pedido.pk)
     if request.method == 'POST':
         metodo = request.POST.get('metodo_pagamento')
-        if metodo in dict(Pedido.METODOS_PAGAMENTO):
+        if metodo in dict(Pedido.METODOS_CHECKOUT):
             Pedido.objects.filter(pk=pedido.pk, status='pendente').update(metodo_pagamento=metodo)
             return redirect('sucesso_pedido', pedido_id=pedido.pk)
         messages.error(request, 'Escolha um método de demonstração válido.')

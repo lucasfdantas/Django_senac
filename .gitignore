@@ -235,3 +235,7 @@ frontend/dist/
 
 #dev-mail
 .dev-mail
+
+# Referências visuais locais
+docs/referencias-visuais/
+backup-sprint06-20261206-232611-143317.sqlite3

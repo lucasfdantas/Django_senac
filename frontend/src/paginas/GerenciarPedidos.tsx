@@ -4,9 +4,9 @@ import { api, ErroApi, mensagemErro } from '../servicos/api'
 import type { Pagina, Pedido, Permissoes, StatusPedido } from '../tipos/painel'
 
 const situacoes: Record<StatusPedido, string> = {
-  pendente: 'Pendente', pago: 'Pago no cadastro legado', cancelado: 'Cancelado',
+  pendente: 'Pendente', pago: 'Pago no cadastro legado', cancelado: 'Cancelado', registrado_pdv: 'Registrado no PDV',
 }
-const metodos: Record<string, string> = { pix: 'Pix', cartao: 'Cartão', boleto: 'Boleto' }
+const metodos: Record<string, string> = { pix: 'Pix', cartao: 'Crédito', boleto: 'Boleto', debito: 'Débito', dinheiro: 'Dinheiro' }
 const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const moeda = (valor: string) => reais.format(Number(valor))
 const data = (valor: string) => new Date(valor).toLocaleString('pt-BR')
@@ -158,7 +158,8 @@ export function DetalhePedido({ id, permissoes }: { id: string; permissoes: Perm
         <h2>Pedido #{pedido.id}</h2>
         <dl className="indicadores">
           <div><dt>Data</dt><dd>{data(pedido.created_at)}</dd></div>
-          <div><dt>Cliente</dt><dd>{pedido.cliente_id === null ? 'Vínculo indisponível' : '#' + pedido.cliente_id}</dd></div>
+          {pedido.status !== 'registrado_pdv' &&
+            <div><dt>Cliente</dt><dd>{pedido.cliente_id === null ? 'Vínculo indisponível' : '#' + pedido.cliente_id}</dd></div>}
           <div><dt>Valor do pedido</dt><dd>{moeda(pedido.total)}</dd></div>
           <div><dt>Situação</dt><dd>{situacoes[pedido.status]}</dd></div>
           <div><dt>Método</dt><dd>{metodo(pedido)}</dd></div>

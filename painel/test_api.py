@@ -63,8 +63,11 @@ class ApiGerencialTestes(TestCase):
                           'criar_produto': False, 'editar_produto': False,
                           'criar_categoria': False, 'editar_categoria': False,
                           'estoque': True, 'historico_estoque': False, 'movimentar_estoque': False,
-                          'pedidos': True, 'cancelar_pedidos': False, 'historico_pedidos': False,
-                          'exportar_pedidos': False})
+                          'pedidos': True, 'pdv': False, 'cancelar_pedidos': False, 'historico_pedidos': False,
+                          'exportar_pedidos': False, 'fornecedores': False,
+                          'criar_fornecedor': False, 'editar_fornecedor': False, 'compras': False,
+                          'custos_compra': False, 'criar_compra': False, 'editar_compra': False,
+                          'confirmar_compra': False, 'receber_compra': False, 'cancelar_compra': False})
         resposta = self.client.get(reverse('api_indicadores')).json()
         self.assertEqual(resposta['total_produtos'], 2)
         self.assertEqual(resposta['estoque_baixo'], 1)

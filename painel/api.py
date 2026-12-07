@@ -50,7 +50,9 @@ class Identidade(APIPrivada):
 
 class Permissoes(APIPrivada):
     def get(self, request):
+        from .api_compras import permissoes_compras
         from .api_estoque import REGISTRAR, VER_HISTORICO, VER_SALDO
+        from .api_pdv import OPERAR_PDV
 
         estoque_permitido = not cliente_do_painel(request.user)
         pedidos = estoque_permitido and request.user.has_perm('app.view_pedido')
@@ -66,9 +68,11 @@ class Permissoes(APIPrivada):
             'historico_estoque': estoque_permitido and request.user.has_perm(VER_HISTORICO),
             'movimentar_estoque': estoque_permitido and request.user.has_perms((VER_SALDO, REGISTRAR)),
             'pedidos': pedidos,
+            'pdv': estoque_permitido and request.user.has_perm(OPERAR_PDV),
             'historico_pedidos': pedidos and request.user.has_perm('app.view_historicopedido'),
             'cancelar_pedidos': pedidos and request.user.has_perm('app.cancelar_pedido_estoque'),
             'exportar_pedidos': pedidos and request.user.has_perm('app.exportar_pedidos'),
+            **permissoes_compras(request.user),
         })
 
 

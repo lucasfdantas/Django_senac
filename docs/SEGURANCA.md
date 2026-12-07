@@ -33,6 +33,16 @@ Em caso de suspeita, registre o tipo de dado, o caminho e o commit, omitindo o v
 
 As rotas administrativas de pedidos exigem sessão e MFA. O backend aplica permissões distintas para consulta, cancelamento, histórico e exportação. Os históricos de pedidos são somente leitura no Admin. A exportação limita a quantidade de registros, exclui dados do comprador e neutraliza conteúdo textual interpretável como fórmula. Os motivos de cancelamento devem descrever a ação operacional com dados mínimos.
 
+## Fornecedores e compras
+
+As APIs administrativas exigem sessão, MFA e as permissões específicas descritas na [arquitetura](ARQUITETURA.md#fornecedores-e-compras). Mutações exigem CSRF. A listagem de fornecedores exclui documento, e-mail, telefone, endereço e observações. Restrinja o acesso à ficha às pessoas que precisam desses dados. Os custos são omitidos das respostas e dos indicadores sem permissão explícita.
+
+Use dados fictícios em testes e demonstrações. Evite documentos, dados bancários e outras informações pessoais desnecessárias nos campos livres e nos motivos de cancelamento. Backups do SQLite devem ficar fora do Git e ter acesso local restrito.
+
+## Ponto de venda
+
+Conceda `app.operar_pdv` apenas a quem registra vendas. A permissão dá acesso ao catálogo reduzido de produtos disponíveis e ao registro de vendas. A API exige MFA e valida CSRF no POST. Contas do grupo de clientes ficam fora do módulo. O preço cadastral vem do servidor e o histórico identifica o operador pela sessão autenticada. O reenvio de uma venda é vinculado à mesma conta e ao mesmo conteúdo. Os dados devolvidos pelo PDV excluem custos, dados de clientes e informações de cartões.
+
 ## Critérios de conclusão
 
 Uma funcionalidade só está concluída quando atende aos requisitos definidos, possui validações adequadas e testes automatizados proporcionais aos riscos, passou por revisão de segurança, evita a exposição de dados e está documentada. Para fluxos protegidos, cubra nos testes casos de acesso permitido, acesso negado e dados inválidos relevantes.

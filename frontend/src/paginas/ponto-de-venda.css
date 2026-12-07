@@ -1,0 +1,119 @@
+.pdv {
+  --pdv-verde: #116c5a;
+  --pdv-borda: #d3dcda;
+  --pdv-texto-suave: #52616d;
+  max-width: 72rem;
+  margin: clamp(.65rem, 3.5vw, 2.75rem) auto;
+  padding: 0;
+  width: calc(100% - clamp(1.3rem, 7vw, 5.5rem));
+  background: #f6f8f8;
+  border: 1px solid var(--pdv-borda);
+  border-radius: 1rem;
+}
+
+.pdv-cabecalho {
+  background: #143d36;
+  color: #fff;
+  padding: 1.1rem clamp(1rem, 3vw, 1.7rem);
+  border-radius: .95rem .95rem .75rem .75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+}
+
+.pdv-cabecalho h1 { font-size: clamp(1.25rem, 3vw, 1.65rem); letter-spacing: -.025em; }
+.pdv-cabecalho div { display: flex; gap: .4rem 1rem; flex-wrap: wrap; overflow-wrap: anywhere; }
+.pdv-cabecalho a { font-size: .875rem; }
+.pdv-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  padding: clamp(.65rem, 2vw, 1.25rem);
+}
+
+.pdv-catalogo input, .pdv button {
+  border: 1px solid var(--pdv-borda);
+  border-radius: .55rem;
+  color: inherit;
+  background: #fff;
+  min-height: 2.75rem;
+}
+.pdv-catalogo input { width: 100%; padding: .75rem .95rem; }
+.pdv button { padding: .55rem .75rem; cursor: pointer; }
+.pdv button:hover:enabled { border-color: var(--pdv-verde); }
+.pdv button:disabled { cursor: default; opacity: .55; }
+.pdv button[aria-pressed="true"], .pdv .pdv-finalizar {
+  color: #fff;
+  background: var(--pdv-verde);
+  border-color: var(--pdv-verde);
+  font-weight: 700;
+}
+.pdv .pdv-finalizar:hover:enabled { background: #0f5446; }
+
+.pdv-categorias {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr));
+  gap: .4rem;
+  margin: .8rem 0 1rem;
+}
+.pdv-categorias button { overflow-wrap: anywhere; }
+.pdv-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+.pdv .pdv-produto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  min-height: 8.3rem;
+  padding: .6rem .35rem;
+  overflow-wrap: anywhere;
+}
+.pdv .pdv-produto:hover:enabled { background: #eef8f5; }
+.pdv-produto strong, .pdv-total strong { color: var(--pdv-verde); }
+.pdv-produto img { width: 3.3rem; height: 3.3rem; object-fit: contain; }
+.pdv-icone { font-size: 1.85rem; line-height: 1.6; }
+.pdv .paginacao { padding: .65rem 0 0; font-size: .875rem; }
+
+.pdv-venda {
+  display: grid;
+  gap: .8rem;
+  background: #fff;
+  border: 1px solid var(--pdv-borda);
+  border-radius: .75rem;
+  padding: clamp(.75rem, 2vw, 1.15rem);
+}
+.pdv-venda h2 { font-size: 1.25rem; }
+.pdv-itens { margin: 0; padding: 0; list-style: none; max-height: 19rem; overflow: auto; }
+.pdv-itens li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .5rem;
+  align-items: center;
+  padding: .4rem .25rem;
+  border-bottom: 1px solid var(--pdv-borda);
+}
+.pdv-itens li span { overflow-wrap: anywhere; }
+.pdv-itens li button { min-width: 2.5rem; }
+.pdv-total { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .35rem; }
+.pdv-total strong { font-size: clamp(1.45rem, 3vw, 2rem); }
+.pdv-metodos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+.pdv .pdv-metodos button[aria-pressed="false"] { background: #f6f8f9; }
+.pdv .pdv-finalizar { min-height: 3.5rem; }
+.pdv .pdv-limpar { border-color: transparent; color: var(--pdv-texto-suave); }
+.pdv-vazio, .pdv-nota, .pdv-aviso { color: var(--pdv-texto-suave); }
+.pdv-vazio { padding: .85rem 0; border-bottom: 1px solid var(--pdv-borda); }
+.pdv-nota { font-size: .875rem; }
+.pdv-aviso { padding: 1rem; }
+.pdv-erro, .pdv-confirmacao { padding: .7rem; border-radius: .5rem; overflow-wrap: anywhere; }
+.pdv-erro { background: #fff0eb; color: #82271d; }
+.pdv-confirmacao { background: #e4f5ed; color: #114e3c; }
+
+@media (max-width: 46rem) {
+  .pdv-corpo { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 26rem) {
+  .pdv-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

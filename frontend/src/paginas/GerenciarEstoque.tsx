@@ -5,7 +5,7 @@ import type { OperacaoEstoque, Permissoes, Saldo } from '../tipos/painel'
 
 const operacoes = { entradas: 'Entrada', saidas: 'Saída', ajustes: 'Ajuste de inventário' } as const
 const tipos = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste de inventário',
-  pedido: 'Saída por pedido', cancelamento: 'Reposição por cancelamento' }
+  pedido: 'Saída por pedido', cancelamento: 'Reposição por cancelamento', receb_compra: 'Recebimento de compra' }
 
 export function GerenciarEstoque({ permissoes }: { permissoes: Permissoes }) {
   const [revisao, atualizar] = useState(0)

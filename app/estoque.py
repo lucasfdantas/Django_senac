@@ -27,13 +27,17 @@ def chave_pedido(pedido_id, produto_id, tipo):
 
 
 @transaction.atomic
-def movimentar(*, produto_id, tipo, quantidade, chave, motivo, responsavel=None, pedido=None):
+def movimentar(*, produto_id, tipo, quantidade, chave, motivo, responsavel=None, pedido=None, item_compra=None):
     """Nos ajustes, quantidade é o saldo contado. O histórico guarda a diferença."""
     motivo = motivo.strip()
     if not motivo or len(motivo) > 300:
         raise EstoqueInvalido('Informe um motivo de até 300 caracteres.')
     if tipo not in Tipo.values or (pedido is not None) != (tipo in (Tipo.PEDIDO, Tipo.CANCELAMENTO)):
         raise EstoqueInvalido('Tipo ou referência de pedido inválida.')
+    if (item_compra is not None) != (tipo == Tipo.COMPRA):
+        raise EstoqueInvalido('Tipo ou referência de compra inválida.')
+    if item_compra is not None and (item_compra.produto_id, item_compra.quantidade) != (produto_id, quantidade):
+        raise EstoqueInvalido('Movimentação incompatível com o item da compra.')
     minimo = 0 if tipo == Tipo.AJUSTE else 1
     if type(quantidade) is not int or not minimo <= quantidade <= LIMITE_SALDO:
         raise EstoqueInvalido('Quantidade fora do intervalo permitido.')
@@ -47,8 +51,10 @@ def movimentar(*, produto_id, tipo, quantidade, chave, motivo, responsavel=None,
     if anterior:
         valor = anterior.saldo_posterior if tipo == Tipo.AJUSTE else anterior.quantidade
         if (anterior.produto_id, anterior.tipo, valor, anterior.motivo, anterior.responsavel_id,
-            anterior.pedido_id) != (produto_id, tipo, quantidade, motivo,
-                                    getattr(responsavel, 'pk', None), getattr(pedido, 'pk', None)):
+            anterior.pedido_id, anterior.item_compra_id) != (
+                produto_id, tipo, quantidade, motivo, getattr(responsavel, 'pk', None),
+                getattr(pedido, 'pk', None), getattr(item_compra, 'pk', None),
+            ):
             raise ConflitoMovimentacao('Identificador já utilizado em outra movimentação.')
         return anterior, False
 
@@ -69,7 +75,7 @@ def movimentar(*, produto_id, tipo, quantidade, chave, motivo, responsavel=None,
     registro = MovimentacaoEstoque.objects.create(
         produto=produto, tipo=tipo, quantidade=abs(novo - produto.estoque),
         saldo_anterior=produto.estoque, saldo_posterior=novo,
-        chave=chave, motivo=motivo, responsavel=responsavel, pedido=pedido,
+        chave=chave, motivo=motivo, responsavel=responsavel, pedido=pedido, item_compra=item_compra,
     )
     return registro, True
 

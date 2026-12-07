@@ -14,6 +14,9 @@ export function LayoutGerencial({ usuario, permissoes, children }: {
         {permissoes?.categorias && <a href="/gestao/categorias/">Categorias</a>}
         {(permissoes?.estoque || permissoes?.historico_estoque) && <a href="/gestao/estoque/">Estoque</a>}
         {permissoes?.pedidos && <a href="/gestao/pedidos/">Pedidos</a>}
+        {permissoes?.pdv && <a href="/gestao/pdv/">Ponto de venda</a>}
+        {permissoes?.fornecedores && <a href="/gestao/fornecedores/">Fornecedores</a>}
+        {permissoes?.compras && <a href="/gestao/compras/">Compras</a>}
       </nav>}
     </aside>
     <div className="corpo">

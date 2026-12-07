@@ -1,5 +1,7 @@
 import type { Categoria, Indicadores, Movimento, OperacaoEstoque, Pagina, Permissoes, Produto, ProdutoDetalhe, Saldo, Usuario } from '../tipos/painel'
 import type { EventoPedido, IndicadoresPedidos, ItemPedido, Pedido, PedidoDetalhe } from '../tipos/painel'
+import type { Compra, CompraDetalhe, DadosCompra, DadosFornecedor, EventoCompra, Fornecedor, IndicadoresCompra, OperacaoCompra } from '../tipos/painel'
+import type { ProdutoPDV, VendaPDV, VendaRegistrada } from '../tipos/painel'
 
 export class ErroApi extends Error {
   constructor(readonly status: number, readonly codigo?: string, readonly dados?: unknown) {
@@ -47,6 +49,33 @@ export function mensagemErro(erro: unknown): string {
 }
 
 export const api = {
+  produtosPDV: (pagina: number, q: string, categoria: string, signal: AbortSignal) => {
+    const parametros = new URLSearchParams({ page: String(pagina), q })
+    if (categoria) parametros.set('categoria', categoria)
+    return consultar<Pagina<ProdutoPDV>>('pdv/produtos/?' + parametros, signal)
+  },
+  categoriasPDV: (pagina: number, signal: AbortSignal) =>
+    consultar<Pagina<Pick<Categoria, 'id' | 'nome'>>>('pdv/categorias/?page=' + pagina, signal),
+  registrarVenda: (dados: VendaPDV) => gravar<VendaRegistrada>('pdv/vendas/', 'POST', dados),
+  fornecedores: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) => consultar<Pagina<Fornecedor>>(
+    'fornecedores/?' + new URLSearchParams({ ...filtros, page: String(pagina) }), signal),
+  fornecedor: (id: number, signal: AbortSignal) => consultar<Fornecedor & DadosFornecedor>('fornecedores/' + id + '/', signal),
+  salvarFornecedor: (dados: Partial<DadosFornecedor>, id?: number) => gravar<Fornecedor & DadosFornecedor>(
+    id ? 'fornecedores/' + id + '/' : 'fornecedores/', id ? 'PATCH' : 'POST', dados),
+  compras: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) => consultar<Pagina<Compra>>(
+    'compras/?' + new URLSearchParams({ ...filtros, page: String(pagina) }), signal),
+  compra: (id: string, signal: AbortSignal) => consultar<CompraDetalhe>('compras/' + id + '/', signal),
+  opcoesCompra: (tipo: 'fornecedores' | 'produtos', pagina: number, q: string, signal: AbortSignal) =>
+    consultar<Pagina<{ id: number; nome: string }>>('compras/opcoes/' + tipo + '/?' +
+      new URLSearchParams({ page: String(pagina), q }), signal),
+  salvarCompra: (dados: DadosCompra, id?: number) => gravar<CompraDetalhe>(
+    id ? 'compras/' + id + '/' : 'compras/', id ? 'PATCH' : 'POST', dados),
+  historicoCompra: (id: string, pagina: number, signal: AbortSignal) =>
+    consultar<Pagina<EventoCompra>>('compras/' + id + '/historico/?page=' + pagina, signal),
+  transicaoCompra: (id: string, operacao: OperacaoCompra, motivo: string) => gravar<{ alterada: boolean }>(
+    'compras/' + id + '/' + operacao + '/', 'POST', operacao === 'cancelar' ? { motivo } : {}),
+  indicadoresCompras: (filtros: Record<string, string>, signal: AbortSignal) =>
+    consultar<IndicadoresCompra>('compras/indicadores/?' + new URLSearchParams(filtros), signal),
   usuario: (signal: AbortSignal) => consultar<Usuario>('me/', signal),
   permissoes: (signal: AbortSignal) => consultar<Permissoes>('me/permissoes/', signal),
   indicadores: (signal: AbortSignal) => consultar<Indicadores>('gerencial/indicadores/', signal),

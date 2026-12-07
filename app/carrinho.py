@@ -60,13 +60,18 @@ def resumo(quantidades):
     return itens, total
 
 
-@transaction.atomic
 def criar_pedido(comprador, quantidades, chave):
+    return gravar_pedido(comprador, quantidades, chave, comprador=comprador)
+
+
+@transaction.atomic
+def gravar_pedido(responsavel, quantidades, chave, *, comprador=None, metodo_pdv=None, total_exibido=None):
+    status = Pedido.REGISTRADO_PDV if metodo_pdv else 'pendente'
     # A primeira operação no SQLite é uma escrita. A restrição única da chave
     # impede que requisições concorrentes confirmem duas vezes o mesmo carrinho.
     pedido = Pedido.objects.create(
-        comprador=comprador, usuario=comprador.username, checkout_token=chave,
-        total=Decimal('0.00'),
+        comprador=comprador, usuario=comprador.username if comprador else '',
+        checkout_token=chave, total=Decimal('0.00'), status=status, metodo_pagamento=metodo_pdv,
     )
     total = Decimal('0.00')
     itens = []
@@ -77,7 +82,8 @@ def criar_pedido(comprador, quantidades, chave):
             baixa, _ = movimentar(
                 produto_id=produto_id, tipo=Tipo.PEDIDO, quantidade=quantidade,
                 chave=chave_pedido(pedido.pk, produto_id, Tipo.PEDIDO),
-                motivo='Confirmação do pedido.', responsavel=comprador, pedido=pedido,
+                motivo='Venda registrada no PDV.' if metodo_pdv else 'Confirmação do pedido.',
+                responsavel=responsavel, pedido=pedido,
             )
         except EstoqueInvalido as erro:
             raise CarrinhoInvalido('O estoque mudou. Revise as quantidades no carrinho.') from erro
@@ -89,11 +95,13 @@ def criar_pedido(comprador, quantidades, chave):
         total += produto.preco_venda * quantidade
     if total > Decimal('99999999.99'):
         raise CarrinhoInvalido('O total ultrapassa o limite permitido por pedido.')
+    if total_exibido is not None and total != total_exibido:
+        raise CarrinhoInvalido('O total mudou. Remova e adicione novamente os produtos para revisar os preços.')
     ItemPedido.objects.bulk_create(itens)
     pedido.total = total
     pedido.save(update_fields=['total'])
     HistoricoPedido.objects.create(
-        pedido=pedido, anterior='', novo='pendente', responsavel=comprador,
-        motivo='Pedido criado pelo checkout.', chave=chave,
+        pedido=pedido, anterior='', novo=status, responsavel=responsavel,
+        motivo='Venda registrada no PDV.' if metodo_pdv else 'Pedido criado pelo checkout.', chave=chave,
     )
     return pedido

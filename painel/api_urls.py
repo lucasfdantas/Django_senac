@@ -1,10 +1,28 @@
 from django.urls import path
+from . import api_pdv
 
 from app.estoque import Tipo
 from app.models import HistoricoPedido, MovimentacaoEstoque
-from . import api, api_estoque, api_pedidos
+from . import api, api_compras, api_estoque, api_pedidos
 
 urlpatterns = [
+    path('pdv/produtos/', api_pdv.ProdutosPDV.as_view(), name='api_pdv_produtos'),
+    path('pdv/categorias/', api_pdv.CategoriasPDV.as_view(), name='api_pdv_categorias'),
+    path('pdv/vendas/', api_pdv.VendasPDV.as_view(), name='api_pdv_vendas'),
+    path('fornecedores/', api_compras.Fornecedores.as_view(), name='api_fornecedores'),
+    path('fornecedores/<int:pk>/', api_compras.FornecedorIndividual.as_view(), name='api_fornecedor'),
+    path('compras/', api_compras.Compras.as_view(), name='api_compras'),
+    path('compras/indicadores/', api_compras.IndicadoresCompras.as_view(), name='api_compras_indicadores'),
+    path('compras/opcoes/fornecedores/', api_compras.OpcoesCompra.as_view(fornecedor=True),
+         name='api_compras_opcoes_fornecedores'),
+    path('compras/opcoes/produtos/', api_compras.OpcoesCompra.as_view(), name='api_compras_opcoes_produtos'),
+    path('compras/<int:pk>/', api_compras.CompraIndividual.as_view(), name='api_compra'),
+    path('compras/<int:pk>/historico/', api_compras.Historico.as_view(), name='api_compra_historico'),
+    *[
+        path('compras/<int:pk>/' + operacao + '/', api_compras.TransicaoCompra.as_view(operacao=operacao),
+             name='api_compra_' + operacao)
+        for operacao in ('confirmar', 'receber', 'cancelar')
+    ],
     path('me/', api.Identidade.as_view(), name='api_identidade'),
     path('me/csrf/', api.TokenCSRF.as_view(), name='api_csrf'),
     path('me/permissoes/', api.Permissoes.as_view(), name='api_permissoes'),

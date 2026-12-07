@@ -6,10 +6,13 @@ import { GerenciarProdutos } from './GerenciarProdutos'
 import { GerenciarCategorias } from './GerenciarCategorias'
 import { GerenciarEstoque } from './GerenciarEstoque'
 import { DetalhePedido, ListaPedidos } from './GerenciarPedidos'
+import { GerenciarFornecedores } from './GerenciarFornecedores'
+import { DetalheCompra, ListaCompras } from './GerenciarCompras'
 
-const titulos = { produtos: 'Produtos', categorias: 'Categorias', estoque: 'Estoque', pedidos: 'Pedidos' }
+const titulos = { produtos: 'Produtos', categorias: 'Categorias', estoque: 'Estoque', pedidos: 'Pedidos',
+  fornecedores: 'Fornecedores', compras: 'Compras' }
 
-export function GestaoCadastro({ secao, pedidoId }: { secao: keyof typeof titulos; pedidoId?: string }) {
+export function GestaoCadastro({ secao, pedidoId, compraId }: { secao: keyof typeof titulos; pedidoId?: string; compraId?: string }) {
   const [acesso, setAcesso] = useState<{ usuario: Usuario; permissoes: Permissoes }>()
   const [erro, setErro] = useState(false)
   useEffect(() => {
@@ -22,7 +25,8 @@ export function GestaoCadastro({ secao, pedidoId }: { secao: keyof typeof titulo
   const titulo = titulos[secao]
   const permitido = acesso && (acesso.permissoes[secao] ||
     (secao === 'estoque' && acesso.permissoes.historico_estoque))
-  const retorno = encodeURIComponent('/gestao/' + secao + '/' + (pedidoId ? pedidoId + '/' : ''))
+  const id = pedidoId ?? compraId
+  const retorno = encodeURIComponent('/gestao/' + secao + '/' + (id ? id + '/' : ''))
   return <LayoutGerencial usuario={acesso?.usuario} permissoes={acesso?.permissoes}>
     <div className="titulo"><h1>{titulo}</h1></div>
     {erro && <div role="alert" className="secao estado"><p>Não foi possível confirmar o acesso.</p>
@@ -35,5 +39,9 @@ export function GestaoCadastro({ secao, pedidoId }: { secao: keyof typeof titulo
     {acesso && permitido && secao === 'pedidos' && (pedidoId
       ? <DetalhePedido id={pedidoId} permissoes={acesso.permissoes} />
       : <ListaPedidos permissoes={acesso.permissoes} />)}
+    {acesso && permitido && secao === 'fornecedores' && <GerenciarFornecedores permissoes={acesso.permissoes} />}
+    {acesso && permitido && secao === 'compras' && (compraId
+      ? <DetalheCompra id={compraId} permissoes={acesso.permissoes} />
+      : <ListaCompras permissoes={acesso.permissoes} />)}
   </LayoutGerencial>
 }

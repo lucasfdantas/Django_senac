@@ -94,3 +94,42 @@ O administrador pode atribuir essas permissões no Django Admin, em Usuários ou
 As listas são paginadas em 12 registros. Listagem, indicadores e CSV compartilham filtros por `numero`, `status`, `metodo` (inclusive `sem_metodo`), `inicio` e `fim` em ISO no fuso do Django. A consulta autoriza `ordem=data|-data|valor|-valor`. A contagem de itens soma as quantidades. O CSV exclui o comprador, preserva os valores registrados e exige filtros mais restritos acima de mil pedidos.
 
 Valor de pedido e receita são métricas distintas. O valor total inclui todos os pedidos selecionados, enquanto os subtotais de pendentes e cancelados são exibidos separadamente. Pedidos pagos no cadastro legado carecem de comprovação financeira. Por isso as métricas de contagem de pagamentos confirmados e receita retornam `null` até a integração com uma fonte confiável.
+
+## Fornecedores e compras
+
+`Fornecedor` guarda nome e situação, com documento e contato opcionais. CPF e CNPJ são normalizados e validados pelo dígito verificador. A unicidade vale para documentos preenchidos. A relação protegida com `Compra` preserva o vínculo mesmo depois da desativação. Cada `ItemCompra` referencia um produto existente e guarda quantidade, custo unitário e subtotal. O serviço calcula valores em `Decimal`. Um rascunho tem até 100 produtos distintos e os itens retirados permanecem registrados como inativos. `HistoricoCompra` identifica a operação, situações, responsável, data e motivo de cancelamento.
+
+O fluxo é **Rascunho → Aguardando recebimento → Recebida**. A edição é restrita ao rascunho. O cancelamento exige motivo e está disponível em rascunho ou aguardando. Um fornecedor ativo é exigido para cadastrar, editar e confirmar a ordem. O recebimento de uma ordem já confirmada continua possível após a desativação do fornecedor.
+
+Em `app/compras.py`, o recebimento integral serializa as transições concorrentes e chama `app/estoque.py` para cada item. A chave determinística e a referência única de `MovimentacaoEstoque` ao item impedem uma segunda entrada. Estado, histórico, movimentos e saldos pertencem à mesma transação. Em caso de conflito transitório de escrita do SQLite, a API pode retornar 409. É seguro reenviar o recebimento. A migração `0006_fornecedores_compras` deixa em branco a nova referência nos movimentos anteriores.
+
+| Rota sob `/api/v1/` | Permissões |
+| --- | --- |
+| GET `fornecedores/` e `fornecedores/<id>/` | `app.view_fornecedor` |
+| POST `fornecedores/` | Consulta de fornecedor e `app.add_fornecedor` |
+| PATCH `fornecedores/<id>/` | Consulta de fornecedor e `app.change_fornecedor`. Desative com `ativo: false`. |
+| GET `compras/`, `compras/<id>/`, `compras/<id>/historico/` e `compras/indicadores/` | `app.view_compra`. Valores exigem `app.ver_custos_compra`. A contagem de fornecedores exige `app.view_fornecedor`. |
+| POST `compras/` | Consulta de compras, `app.add_compra` e `app.ver_custos_compra` |
+| PATCH `compras/<id>/` | Consulta de compras, `app.change_compra` e `app.ver_custos_compra` |
+| GET `compras/opcoes/produtos/` e `compras/opcoes/fornecedores/` | Consulta de compras, custos e permissão de cadastrar ou editar compra |
+| POST `compras/<id>/confirmar/` | Consulta de compras e `app.confirmar_compra` |
+| POST `compras/<id>/receber/` | Consulta de compras e `app.receber_compra` |
+| POST `compras/<id>/cancelar/` com `motivo` | Consulta de compras e `app.cancelar_compra` |
+
+Atribua permissões em **Admin → Usuários** ou **Grupos**. Nenhum grupo recebe privilégios automaticamente. Os formulários React consultam opções com ID e nome. As listas são paginadas. Fornecedores aceitam `q` e `ativo=0|1`. Compras e seus indicadores aceitam `fornecedor`, `situacao`, `inicio` e `fim`. A API usa sessão, MFA, autorização no backend e CSRF em escritas.
+
+Os valores dos indicadores representam ordens de compra. O recebimento não modifica o custo cadastral nem o preço de venda e não registra pagamentos. Recebimento parcial, devoluções, custo médio, PEPS e outros métodos contábeis permanecem fora do fluxo.
+
+## Ponto de venda
+
+O React serve a tela em `/gestao/pdv/`. A migração `0007_ponto_de_venda` adiciona a permissão `app.operar_pdv`, os métodos Débito e Dinheiro e a situação **Registrado no PDV**. A venda usa `Pedido`, `ItemPedido` e `HistoricoPedido`. O operador autenticado fica no histórico e nas baixas de estoque. A venda de balcão dispensa cadastro de comprador. O checkout da loja mantém Pix, cartão e boleto como opções.
+
+| Rota sob `/api/v1/` | Contrato |
+| --- | --- |
+| GET `pdv/produtos/` | Nove produtos ativos com saldo por página. `q` busca nome, SKU ou ID interno. `categoria` recebe o ID da categoria. |
+| GET `pdv/categorias/` | Categorias com produtos ativos e saldo disponível, paginadas. |
+| POST `pdv/vendas/` | Recebe `chave` UUID, `metodo`, `total_exibido` e até 100 itens com `produto` e `quantidade`. Responde com número, total e método. |
+
+Todas as rotas exigem sessão, MFA e a permissão de operar o PDV. A escrita exige CSRF. O servidor bloqueia os produtos em ordem de ID, usa os preços do catálogo e compara o total recalculado com o total apresentado. Se o estoque ou o total mudar, a transação reverte o pedido, os itens, o histórico e as baixas. O primeiro registro retorna HTTP 201. O mesmo operador pode repetir o envio com a mesma chave e os mesmos dados para recuperar o registro com HTTP 200. Alterar os dados ou usar outra conta com a chave anterior resulta em HTTP 409.
+
+O método informado registra o recebimento operacional de Pix, débito, crédito ou dinheiro. A confirmação financeira por provedor continua pendente de integração. O cancelamento da central permanece disponível para pedidos pendentes. Estornos de vendas presenciais dependem de um fluxo próprio.

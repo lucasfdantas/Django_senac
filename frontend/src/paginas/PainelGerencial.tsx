@@ -33,6 +33,10 @@ export function PainelGerencial() {
         const permissoes = await api.permissoes(signal)
         if (signal.aborted) return
         if (!permissoes.gerencial) {
+          if (permissoes.pdv) {
+            location.replace('/gestao/pdv/')
+            return
+          }
           setFalha('permissao')
           return
         }

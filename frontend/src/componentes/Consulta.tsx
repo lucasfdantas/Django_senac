@@ -23,8 +23,8 @@ export function Paginacao<T>({ dados, pagina, mudar }: {
 }) {
   if (!dados.previous && !dados.next) return null
   return <nav className="paginacao" aria-label="Paginação">
-    <button disabled={!dados.previous} onClick={() => mudar(pagina - 1)}>Anterior</button>
+    <button type="button" disabled={!dados.previous} onClick={() => mudar(pagina - 1)}>Anterior</button>
     <span>Página {pagina} · {dados.count} registros</span>
-    <button disabled={!dados.next} onClick={() => mudar(pagina + 1)}>Próxima</button>
+    <button type="button" disabled={!dados.next} onClick={() => mudar(pagina + 1)}>Próxima</button>
   </nav>
 }
