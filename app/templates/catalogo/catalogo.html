@@ -1,109 +1,62 @@
-<!-- templates/catalogo/catalogo.html -->
 {% extends 'base.html' %}
 {% load static %}
-
-{% block title %}Catálogo de Produtos | Minha Loja{% endblock title %}
-
-{% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/catalogo.css' %}">
-{% endblock extra_css %}
-
+{% block title %}Catálogo | TechStore{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/catalogo.css' %}">{% endblock %}
 {% block content %}
 <header class="catalogo-header">
-    <h1>Catálogo de Produtos</h1>
-    <p>Confira nossas ofertas e adicione quantos itens desejar.</p>
-
-    <!-- Alertas de sucesso ao adicionar produto -->
-    {% if messages %}
-        <div class="mensagens-container">
-            {% for message in messages %}
-                <div class="alerta alerta-{{ message.tags }}">
-                    {{ message }} — <a href="{% url 'lista_carrinho' %}">Ver Carrinho</a>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
+    <h1>Catálogo de produtos</h1>
+    <span>{{ produtos.paginator.count }} produto{{ produtos.paginator.count|pluralize }}</span>
 </header>
-
-<section class="catalogo-grid">
-    <!-- Card 1 -->
-    <article class="produto-card">
-        <form action="{% url 'loja_carrinho' %}" method="POST">
-            {% csrf_token %}
-            <img src="https://placehold.co/300x250/eeeeee/999999?text=Camera+Pro" alt="Câmera Digital Profissional">
-            <h2>Câmera Digital Profissional</h2>
-            <p>Capture momentos incríveis com resolução 4K e lentes intercambiáveis.</p>
-            <p class="produto-preco">Preço: <strong>R$ 3.200,00</strong></p>
-
-            <input type="hidden" name="produto_id" value="1">
-            <input type="hidden" name="nome_produto" value="Câmera Digital Profissional">
-            <input type="hidden" name="preco_produto" value="3200.00">
-
-            <div class="produto-actions">
-                <input type="number" name="quantidade" value="1" min="1" required>
-                <button type="submit" class="btn-adicionar">Adicionar ao Carrinho</button>
+<form class="filtros" method="get" action="{% url 'catalogo' %}">
+    <label>Nome do produto<input name="q" type="search" value="{{ q }}" placeholder="Buscar no catálogo"></label>
+    <label>Categoria
+        <select name="categoria">
+            <option value="">Todas as categorias</option>
+            {% for categoria in categorias %}
+                <option value="{{ categoria.pk|stringformat:'d' }}"{% if categoria.pk|stringformat:'d' == categoria_selecionada %} selected{% endif %}>{{ categoria.nome }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <button class="botao">Filtrar</button>
+    {% if q or categoria_selecionada %}<a href="{% url 'catalogo' %}">Limpar</a>{% endif %}
+</form>
+<div class="grade-produtos">
+    {% for produto in produtos %}
+        <article class="produto">
+            {% if produto.imagem %}
+                <img class="foto" src="{{ produto.imagem.url }}" alt="{{ produto.nome }}" loading="lazy">
+            {% else %}
+                <div class="foto-ausente" aria-label="Produto sem foto"><span aria-hidden="true"></span></div>
+            {% endif %}
+            <div class="produto-conteudo">
+                <span class="categoria">{{ produto.categoria.nome }}</span>
+                <h2>{{ produto.nome }}</h2>
+                <p class="descricao">{{ produto.descricao }}</p>
+                <div class="produto-valores">
+                    <strong class="preco">R$ {{ produto.preco_venda|floatformat:"2g" }}</strong>
+                    <span class="disponibilidade{% if not produto.estoque %} esgotado{% endif %}">{% if produto.estoque %}Em estoque{% else %}Esgotado{% endif %}</span>
+                </div>
+                {% if produto.estoque %}
+                    <form action="{% url 'loja_carrinho' %}" method="post" class="adicionar">
+                        {% csrf_token %}
+                        <input type="hidden" name="produto_id" value="{{ produto.pk|stringformat:'d' }}">
+                        <label>Qtd.<input type="number" name="quantidade" value="1" min="1" max="{{ produto.estoque|stringformat:'d' }}" required aria-label="Quantidade de {{ produto.nome }}"></label>
+                        <button class="botao">Adicionar ao carrinho</button>
+                    </form>
+                    <p role="status" class="retorno-carrinho"></p>
+                {% endif %}
             </div>
-        </form>
-    </article>
-
-    <!-- Card 2 -->
-    <article class="produto-card">
-        <form action="{% url 'loja_carrinho' %}" method="POST">
-            {% csrf_token %}
-            <img src="https://placehold.co/300x250/eeeeee/999999?text=Teclado+RGB" alt="Teclado Mecânico RGB">
-            <h2>Teclado Mecânico RGB</h2>
-            <p>Teclado mecânico com switches azuis e iluminação personalizável.</p>
-            <p class="produto-preco">Preço: <strong>R$ 350,00</strong></p>
-
-            <input type="hidden" name="produto_id" value="2">
-            <input type="hidden" name="nome_produto" value="Teclado Mecânico RGB">
-            <input type="hidden" name="preco_produto" value="350.00">
-
-            <div class="produto-actions">
-                <input type="number" name="quantidade" value="1" min="1" required>
-                <button type="submit" class="btn-adicionar">Adicionar ao Carrinho</button>
-            </div>
-        </form>
-    </article>
-
-    <!-- Card 3 -->
-    <article class="produto-card">
-        <form action="{% url 'loja_carrinho' %}" method="POST">
-            {% csrf_token %}
-            <img src="https://placehold.co/300x250/eeeeee/999999?text=Monitor+29" alt="Monitor Ultrawide 29">
-            <h2>Monitor Ultrawide 29"</h2>
-            <p>Resolução 2560x1080 com taxa de atualização de 75Hz.</p>
-            <p class="produto-preco">Preço: <strong>R$ 1.150,00</strong></p>
-
-            <input type="hidden" name="produto_id" value="3">
-            <input type="hidden" name="nome_produto" value="Monitor Ultrawide 29">
-            <input type="hidden" name="preco_produto" value="1150.00">
-
-            <div class="produto-actions">
-                <input type="number" name="quantidade" value="1" min="1" required>
-                <button type="submit" class="btn-adicionar">Adicionar ao Carrinho</button>
-            </div>
-        </form>
-    </article>
-
-    <!-- Card 4 -->
-    <article class="produto-card">
-        <form action="{% url 'loja_carrinho' %}" method="POST">
-            {% csrf_token %}
-            <img src="https://placehold.co/300x250/eeeeee/999999?text=Cadeira+Gamer" alt="Cadeira Gamer">
-            <h2>Cadeira Gamer Ergonômica</h2>
-            <p>Conforto extremo com almofadas lombar e cervical ajustáveis.</p>
-            <p class="produto-preco">Preço: <strong>R$ 890,00</strong></p>
-
-            <input type="hidden" name="produto_id" value="4">
-            <input type="hidden" name="nome_produto" value="Cadeira Gamer Ergonômica">
-            <input type="hidden" name="preco_produto" value="890.00">
-
-            <div class="produto-actions">
-                <input type="number" name="quantidade" value="1" min="1" required>
-                <button type="submit" class="btn-adicionar">Adicionar ao Carrinho</button>
-            </div>
-        </form>
-    </article>
-</section>
-{% endblock content %}
+        </article>
+    {% empty %}
+        <p class="vazio">Nenhum produto encontrado.{% if q or categoria_selecionada %} <a href="{% url 'catalogo' %}">Ver todo o catálogo</a>{% endif %}</p>
+    {% endfor %}
+</div>
+{% if produtos.has_other_pages %}
+    <nav class="paginacao" aria-label="Páginas do catálogo">
+        {% if produtos.has_previous %}<a href="{% querystring page=produtos.previous_page_number %}">Anterior</a>{% endif %}
+        <span>Página {{ produtos.number }} de {{ produtos.paginator.num_pages }}</span>
+        {% if produtos.has_next %}<a href="{% querystring page=produtos.next_page_number %}">Próxima</a>{% endif %}
+    </nav>
+{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/catalogo.js' %}"></script>{% endblock %}

@@ -12,33 +12,31 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 import os
+from copy import deepcopy
+
+from django.core.exceptions import ImproperlyConfigured
+from django.utils.log import DEFAULT_LOGGING
 
 
+SECRET_KEY = os.environ.get('SECRET_KEY', '').strip()
+if not SECRET_KEY:
+    raise ImproperlyConfigured('Defina SECRET_KEY no ambiente do processo.')
 
-# 1. Corrija o typo: no .env é SECRET_KEY (sem a letra C extra)
-SECRET_KEY = os.environ.get('SECRET_KEY')
+DEBUG = os.environ.get('DEBUG', '').strip().lower() in {'true', '1'}
+DJANGO_ENV = os.environ.get('DJANGO_ENV', '').strip().lower()
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',')
+    if host.strip()
+]
 
-# 2. Compare a string com a string 'True'
-DEBUG = os.environ.get('DEBUG', 'False').lower() in ('true', '1', 't')
-
-EMAIL_SMTP = os.environ.get('EMAIL_SMTP')
-SENHA_SMTP = os.environ.get('SENHA_SMTP')
-
-
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = SECRET_KEY
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = DEBUG
-
-ALLOWED_HOSTS = []
+# Links de ativação contêm um token também nas linhas de acesso do runserver.
+LOGGING = deepcopy(DEFAULT_LOGGING)
+LOGGING['filters']['ocultar_ativacao'] = {'()': 'sistema.logs.OcultarLinkAtivacao'}
+for handler in LOGGING['handlers'].values():
+    handler.setdefault('filters', []).append('ocultar_ativacao')
 
 
 # Application definition
@@ -50,10 +48,12 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     'app',
     'cadastro',
     'login',
-    'painel'
+    'painel',
+    'sistema'
     
 ]
 
@@ -79,6 +79,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'app.context_processors.carrinho_context',
             ],
         },
     },
@@ -133,6 +134,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
@@ -144,25 +147,26 @@ STATICFILES_DIRS = [
 
 # MAILERS = {
 #     'default': {
-#         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+#         'BACKEND': 'django.core.mail.backends.filebased.EmailBackend',
 #     },
 # }
 
 
 # Configuração de E-mail (Gmail SMTP)
 if DEBUG:
-    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+    EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'
+    EMAIL_FILE_PATH = BASE_DIR / '.dev-mail'
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
     EMAIL_HOST = 'smtp.gmail.com'
     EMAIL_PORT = 587
     EMAIL_USE_TLS = True
-    EMAIL_HOST_USER = EMAIL_SMTP        # Seu e-mail completo do Gmail
-    EMAIL_HOST_PASSWORD = SENHA_SMTP
-    DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+    EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+    EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+    DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'webmaster@localhost')
 
 
 # Login Redirect URL
-LOGIN_REDIRECT_URL = 'painel_redirect'
+LOGIN_REDIRECT_URL = 'home'
 # Login URL para redirecionamento de usuários não autenticados
 LOGIN_URL = 'login'

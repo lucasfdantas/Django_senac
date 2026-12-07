@@ -1,0 +1,5 @@
+.painel-gerencial { max-width: 70rem; margin: 2.5rem auto; padding: 0 1rem; }
+.painel-gerencial h2 { margin-top: 2rem; font-size: 1.25rem; }
+.metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
+.metricas > div { border: 1px solid #ddd; border-radius: .6rem; padding: 1.25rem; background: #fff; color: #212529; }
+.metricas dd { margin: .45rem 0 0; font-size: 2rem; font-weight: 700; }

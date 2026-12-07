@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}{{ rotulo }}{% endblock %}
+{% block content %}
+<h1>{{ rotulo }}</h1>
+{% if perms.app.view_produto and perms.app.view_pedido %}
+<p><a href="{% url 'painel_gerencial' %}">Consultar indicadores da loja</a></p>
+{% endif %}
+<p><a href="{% url 'catalogo' %}">Abrir catálogo</a></p>
+{% endblock %}

@@ -1,7 +1,16 @@
-{% extends 'base.html'%}
-
-{% block title%}Sobre{% endblock title%}
-
-{% block content%}
-<h1>Sobre</h1>
-{%endblock content%}
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Sobre a loja | TechStore{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/home.css' %}">{% endblock %}
+{% block content %}
+<section class="hero">
+    <h1>Sobre a TechStore</h1>
+    <p>Loja de demonstração desenvolvida a partir de um projeto do SENAC. O catálogo reúne produtos fictícios para experimentar o fluxo de compra.</p>
+    <a href="{% url 'catalogo' %}" class="btn-hero">Explorar catálogo</a>
+</section>
+<section class="vantagens" aria-label="Como a loja funciona">
+    <article class="vantagem-item"><h2>Catálogo e estoque</h2><p>Busque produtos pelo nome, escolha uma categoria e confira a disponibilidade antes de adicionar ao carrinho.</p></article>
+    <article class="vantagem-item"><h2>Conta de teste</h2><p>Use dados fictícios no cadastro. O acesso aos pedidos depende da autenticação da conta.</p></article>
+    <article class="vantagem-item"><h2>Pagamento simulado</h2><p>O pedido registra o método escolhido em uma simulação, sem cobrança ou envio de mercadorias.</p></article>
+</section>
+{% endblock %}

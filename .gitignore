@@ -176,3 +176,66 @@ cython_debug/
 #.idea/
 
 # End of https://www.toptal.com/developers/gitignore/api/django
+# Python
+__pycache__/
+*.py[cod]
+
+# Ambiente virtual
+.venv/
+venv/
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+
+# Testes
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Logs
+*.log
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+# Arquivos locais de desenvolvimento e dados sensíveis
+.dev-mail/
+frontend/node_modules/
+frontend/dist/
+*.sqlite3-wal
+*.sqlite3-shm
+*.sql
+*.dump
+*.pem
+*.key
+*.p12
+*.pfx
+# Bancos de dados locais
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Backups e dumps de banco
+*.sql
+*.dump
+*.bak
+
+
+#dev-mail
+.dev-mail
+
+# Referências visuais locais
+docs/referencias-visuais/
+backup-sprint06-20261206-232611-143317.sqlite3

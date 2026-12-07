@@ -1,10 +1,25 @@
 {% extends 'base.html' %}
-
-{% block title %}Início | Meu Projeto{% endblock title %}
-
+{% load static %}
+{% block title %}TechStore | Loja de demonstração{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/home.css' %}">{% endblock %}
 {% block content %}
-<section class="hero">
-    <h1>Bem-vindo à página principal</h1>
-    <p>Este é o conteúdo exclusivo da Home.</p>
+<header class="hero">
+    <h1>TechStore</h1>
+    <p>Consulte preços e disponibilidade, monte seu carrinho e experimente um pedido de demonstração.</p>
+    <div class="hero-actions"><a href="{% url 'catalogo' %}" class="btn-hero">Explorar catálogo</a></div>
+</header>
+{% if categorias %}
+<section class="destaques-home">
+    <header class="secao-titulo"><h2>Comprar por categoria</h2></header>
+    <div class="categorias-grid">
+        {% for categoria in categorias %}
+            <article class="categoria-card">
+                <h3>{{ categoria.nome }}</h3>
+                {% if categoria.descricao %}<p>{{ categoria.descricao }}</p>{% endif %}
+                <a href="{% url 'catalogo' %}?categoria={{ categoria.pk|stringformat:'d' }}" aria-label="Ver produtos de {{ categoria.nome }}">Ver produtos &rarr;</a>
+            </article>
+        {% endfor %}
+    </div>
 </section>
-{% endblock content %}
+{% endif %}
+{% endblock %}

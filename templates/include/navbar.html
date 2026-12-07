@@ -1,29 +1,18 @@
-<!-- templates/include/navbar.html -->
-{% load static %}
-<nav class="navbar">
-    <div class="logo">
-        <a href="{% url 'home' %}">
-            <img src="{% static 'img/logo.png' %}" alt="Logo" height="40">
-        </a>
+<nav class="navbar" aria-label="Navegação principal">
+    <div class="nav-inner">
+        <a class="marca" href="{% url 'home' %}">Tech<span>Store</span></a>
+        <ul class="nav-links">
+            <li><a href="{% url 'catalogo' %}">Catálogo</a></li>
+            <li><a href="{% url 'sobre' %}">Sobre</a></li>
+            <li><a href="{% url 'contato' %}">Contato</a></li>
+            <li><a href="{% url 'lista_carrinho' %}">Carrinho <span class="contador" id="carrinho-contador">{{ carrinho_badge|default:"0" }}</span></a></li>
+            {% if user.is_authenticated %}
+                {% if perms.app.view_produto and perms.app.view_pedido %}<li><a href="{% url 'painel_gerencial' %}">Painel</a></li>{% endif %}
+                <li><form action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="nav-botao">Sair</button></form></li>
+            {% else %}
+                <li><a href="{% url 'login' %}">Entrar</a></li>
+                <li><a href="{% url 'cadastro' %}">Cadastrar</a></li>
+            {% endif %}
+        </ul>
     </div>
-
-    <!-- links do menu -->
-</nav>
-<nav class="navbar">
-    <div class="logo"><a href="{% url 'home' %}">Home</a></div>
-    <ul class="nav-links">
-        <li><a href="{% url 'catalogo' %}">Catálogo</a></li>
-        <li><a href="{% url 'sobre' %}">Sobre</a></li>
-        <li><a href="{% url 'contato' %}">Contato</a></li>
-        <li><a href="{% url 'lista_carrinho' %}">Carrinho</a></li>
-        {% if user.is_authenticated %}
-        {% if user.is_staff or user.is_superuser %}
-        <li><a href="{% url 'painel' %}">Painel</a></li>
-        {% endif %}
-        <li><a href="{% url 'logout' %}">Sair ({{ user.first_name|default:user.username }})</a></li>
-        {% else %}
-        <li><a href="{% url 'login' %}">Entrar</a></li>
-        <li><a href="{% url 'cadastro' %}">Cadastrar</a></li>
-        {% endif %}
-    </ul>
 </nav>

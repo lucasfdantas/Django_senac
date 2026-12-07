@@ -1,169 +1,124 @@
-# Sistema Django Senac
+# TechStore — Plataforma Integrada de Gestão Comercial
 
-Este projeto é uma aplicação web em Django para um sistema de loja/comércio com autenticação de usuários, cadastro, ativação por e-mail, autenticação em duas etapas (MFA), carrinho de compras e painel de gestão por perfil de usuário.
+![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![Django 6.1.4](https://img.shields.io/badge/Django-6.1.4-092E20?style=flat-square&logo=django&logoColor=white)
+![Django REST Framework 3.18.3](https://img.shields.io/badge/Django_REST_Framework-3.18.3-A30000?style=flat-square)
+![React 19.3.1](https://img.shields.io/badge/React-19.3.1-087EA4?style=flat-square&logo=react&logoColor=white)
+![TypeScript 5.9.3](https://img.shields.io/badge/TypeScript-5.9.3-3178C6?style=flat-square&logo=typescript&logoColor=white)
 
-## Tecnologias
+![Vite 8.4.1](https://img.shields.io/badge/Vite-8.4.1-646CFF?style=flat-square&logo=vite&logoColor=white)
+![SQLite para desenvolvimento](https://img.shields.io/badge/SQLite-desenvolvimento-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![Git para versionamento](https://img.shields.io/badge/Git-versionamento-F05032?style=flat-square&logo=git&logoColor=white)
+![Tag local v0.3.0](https://img.shields.io/badge/Tag_local-v0.3.0-475569?style=flat-square)
+![Status em desenvolvimento](https://img.shields.io/badge/Status-em_desenvolvimento-905600?style=flat-square)
 
-- Python
-- Django 6.1.1
-- SQLite
-- HTML, CSS e JavaScript
-- Templates do Django
+O TechStore reúne loja virtual e ponto de venda (PDV) em uma operação comercial com catálogo, estoque e pedidos compartilhados. O projeto começou no curso de Desenvolvimento de Sistemas em Python com Django do SENAC e evoluiu para uma aplicação full stack com loja renderizada pelo Django e painel React integrado a uma API REST.
 
-## Funcionalidades principais
+O sistema busca reduzir divergências de estoque entre os canais de venda, evitar lançamentos duplicados em reenvios e facilitar o acompanhamento de pedidos, compras e recebimentos. Foi modelado para uma loja de operação única.
 
-- Página inicial com destaque de produtos
-- Catálogo de produtos
-- Carrinho de compras em sessão
-- Checkout com pedido e confirmação
-- Cadastro de usuários
-- Ativação de conta via e-mail
-- Login com MFA (código temporário)
-- Painel por perfil: administração, diretoria, gerência, supervisão, atendente e caixa
-- Integração com Django Admin
+**Estado atual** · A branch `desenvolvimento-v2` contempla as entregas das Sprints 01 a 07. A tag local mais recente, `v0.3.0`, marca o commit da central de pedidos. O projeto está em desenvolvimento e é apresentado como portfólio com demonstração local.
 
-## Estrutura do projeto
+[Funcionalidades](#funcionalidades) · [Arquitetura](#arquitetura) · [Execução local](#executar-localmente-no-windows) · [Validação](#testes-e-validação) · [Roadmap](#limites-e-próximas-etapas)
 
-```text
-django_senac/
-├── app/
-│   ├── templates/
-│   ├── views.py
-│   ├── models.py
-│   └── ...
-├── cadastro/
-│   ├── templates/
-│   ├── views.py
-│   └── ...
-├── login/
-│   ├── templates/
-│   ├── views.py
-│   ├── utils.py
-│   └── ...
-├── painel/
-│   ├── templates/
-│   ├── views.py
-│   └── ...
-├── sistema/
-│   ├── settings.py
-│   ├── urls.py
-│   └── ...
-├── static/
-├── templates/
-├── manage.py
-├── db.sqlite3
-├── requeriments.txt
-├── README.md
-└── ...
-```
+## Funcionalidades
 
-## Requisitos
+| Área | O que está implementado |
+| --- | --- |
+| Loja virtual | Catálogo persistido com busca e filtros, carrinho em sessão, cadastro com ativação por e-mail e checkout com cálculo de preços no servidor. |
+| Painel gerencial | Indicadores de produtos, estoque baixo e pedidos por situação. Cadastro de categorias e produtos com controle de acesso. |
+| Estoque | Entradas, saídas e ajustes de inventário com registro de quantidade, saldo anterior, saldo posterior e responsável. |
+| Central de pedidos | Filtros, detalhes, histórico de situações e exportação CSV. Pedidos pendentes podem ser cancelados com motivo e reposição das baixas rastreáveis. |
+| Fornecedores e compras | Cadastro de fornecedores, ordens de compra em rascunho, confirmação e recebimento integral com entrada de estoque rastreável. |
+| PDV | Busca de produtos por nome, SKU ou ID, venda de balcão com Pix, débito, crédito ou dinheiro e baixa no mesmo estoque da loja. A venda aparece na central como **Registrado no PDV**. |
 
-- Python 3.10+
-- pip
-- Ambiente virtual (recomendado)
+Uma compra de fornecedor dá entrada no estoque no recebimento. O checkout da loja e a finalização no PDV dão baixa nesse saldo. No PDV, o Django recalcula o valor da venda e grava pedido, itens, histórico e baixas em uma transação. O reenvio da mesma operação pela mesma conta pode recuperar a venda registrada sem duplicar o movimento.
 
-## Configuração do ambiente
+## Arquitetura
 
-1. Acesse a pasta do projeto:
+- A loja virtual usa templates do Django com HTML, CSS e JavaScript.
+- O painel gerencial e o PDV usam React e TypeScript, com Vite para desenvolvimento e build.
+- O monólito Django expõe a API interna sob `/api/v1/`. A API usa sessão, MFA por código e permissões verificadas no servidor. Operações de escrita usam proteção CSRF.
+- A execução local usa o ORM do Django e SQLite. As regras de preço, estoque e autorização ficam no backend.
 
-```bash
-cd django_senac
-```
+### Estrutura do repositório
 
-2. Crie e ative um ambiente virtual:
+| Caminho | Responsabilidade |
+| --- | --- |
+| `app/` | Loja pública, modelos de catálogo e pedidos, serviços de estoque e compras, migrações e carga fictícia. |
+| `cadastro/`, `login/` | Cadastro, ativação de conta, autenticação e MFA. |
+| `painel/` | APIs e interfaces administrativas Django. |
+| `frontend/` | Painel React e PDV, incluindo código TypeScript e lockfile npm. |
+| `sistema/` | Configurações do projeto Django e roteamento. |
+| `templates/`, `static/` | Templates compartilhados e arquivos estáticos da interface Django. |
+| `docs/` | Arquitetura, plano de evolução, política de segurança e diagnóstico inicial. |
 
-```bash
+Consulte [Arquitetura](docs/ARQUITETURA.md) para os contratos e as permissões da API.
+
+## Executar localmente no Windows
+
+Use PowerShell na raiz do repositório. O Django requer Python 3.12 ou superior. Para o frontend, use Node.js 22.12 ou superior na série 22 e npm. O ambiente verificado usou Python 3.14.5, Node.js 22.23.0 e SQLite 3.50.4.
+
+### 1. Preparar e iniciar o Django
+
+```powershell
 python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe local.py migrate
+.\.venv\Scripts\python.exe local.py popular_catalogo_dev
+.\.venv\Scripts\python.exe local.py createsuperuser
+.\.venv\Scripts\python.exe local.py runserver 127.0.0.1:8000
 ```
 
-No Windows:
+`popular_catalogo_dev` cria produtos fictícios para demonstração. Antes de migrar um banco de desenvolvimento existente, faça um backup consistente e mantenha a cópia fora do Git. `local.py` prepara o ambiente de desenvolvimento e gera uma chave para o processo quando `SECRET_KEY` está ausente. Para manter sessões entre reinícios, forneça uma chave estável via variável de ambiente.
 
-```bash
-.venv\Scripts\activate
+Para instalação Python offline, reúna os pacotes e suas dependências em `wheels/` e execute `.\.venv\Scripts\python.exe -m pip install --no-index --find-links .\wheels -r requirements.txt`.
+
+### 2. Iniciar o frontend
+
+Abra outro terminal na raiz do repositório e inicie o Vite.
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
 ```
 
-No Linux/macOS:
+Use `127.0.0.1` tanto para o Django quanto para o Vite. O proxy do Vite encaminha as rotas da API e da autenticação para o Django na porta 8000.
 
-```bash
-source .venv/bin/activate
+| Acesso | Endereço local |
+| --- | --- |
+| Catálogo da loja | [127.0.0.1:8000/catalogo/](http://127.0.0.1:8000/catalogo/) |
+| Django Admin | [127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/) |
+| Painel gerencial | [127.0.0.1:5173/gestao/](http://127.0.0.1:5173/gestao/) |
+| Ponto de venda | [127.0.0.1:5173/gestao/pdv/](http://127.0.0.1:5173/gestao/pdv/) |
+
+### 3. Experimentar os fluxos
+
+Os e-mails de ativação e os códigos de MFA são gravados na pasta local `.dev-mail/`. Entre no painel pelo fluxo de login e conclua o MFA. Para contas de teste, ajuste no Django Admin apenas as permissões necessárias. A visão geral exige `app.view_produto` e `app.view_pedido`. O PDV exige `app.operar_pdv`. Consulte a matriz de permissões para os demais módulos. [Arquitetura](docs/ARQUITETURA.md)
+
+1. No painel, cadastre um fornecedor ativo em **Fornecedores** e confirme uma ordem em **Compras**. Registre o recebimento integral para lançar a entrada no estoque.
+2. No PDV, busque um dos produtos fictícios com saldo, adicione unidades, selecione o método recebido e finalize. Confira o pedido e a baixa no estoque. Se perder a resposta, mantenha a aba aberta e use **Reenviar venda** com a mesma conta.
+3. Na loja, cadastre e ative uma conta de cliente, monte um carrinho e finalize um pedido de demonstração. Confira a saída na central de pedidos.
+
+## Testes e validação
+
+A revisão local do código das Sprints 01 a 07 registrou **75 testes Django aprovados**, verificação de migrações aprovada, typecheck aprovado e build React concluído. O resultado de `npm audit` ficou inconclusivo por falha de DNS no acesso ao registro npm.
+
+```powershell
+.\.venv\Scripts\python.exe local.py test --noinput
+.\.venv\Scripts\python.exe local.py makemigrations --check --dry-run
+Set-Location frontend
+npm.cmd run typecheck
+npm.cmd run build
+npm.cmd audit
 ```
 
-3. Instale as dependências:
+## Limites e próximas etapas
 
-```bash
-pip install --upgrade pip
-pip install -r requirements.txt
-```
+- O checkout simula a seleção de pagamento. O PDV registra o método informado pelo operador. A integração com provedor, a cobrança e a conciliação financeira fazem parte da evolução planejada.
+- Recebimento parcial e devolução ao fornecedor ainda estão planejados. Controle de caixa por turno, estorno de venda presencial e comprovante fiscal também estão previstos como evoluções.
+- A execução documentada usa SQLite e e-mail em arquivo local. A publicação requer configuração e validação do ambiente de produção.
 
-4. Configure as variáveis de ambiente necessárias para o projeto. O projeto usa `SECRET_KEY` e `DEBUG` nas configurações.
+Use dados fictícios em demonstrações e mantenha credenciais, bancos locais, backups e e-mails de desenvolvimento fora do Git. [Política de segurança](docs/SEGURANCA.md)
 
-Exemplo:
-
-```bash
-set SECRET_KEY=sua_chave_secreta
-set DEBUG=True
-```
-
-No Linux/macOS:
-
-```bash
-export SECRET_KEY=sua_chave_secreta
-export DEBUG=True
-```
-
-## Banco de dados
-
-Para criar o banco de dados e aplicar as migrações:
-
-```bash
-python manage.py migrate
-```
-
-## Executando o projeto
-
-Inicie o servidor local:
-
-```bash
-python manage.py runserver
-```
-
-Acesse:
-
-```text
-http://127.0.0.1:8000/
-```
-
-## Criação de superusuário
-
-Para acessar o painel administrativo do Django:
-
-```bash
-python manage.py createsuperuser
-```
-
-Em seguida, acesse:
-
-```text
-http://127.0.0.1:8000/admin/
-```
-
-## Fluxo de uso
-
-- Usuário acessa a página inicial e navega pelo catálogo
-- Faz cadastro na rota `/cadastro/`
-- Recebe link de ativação por e-mail
-- Realiza login e confirma código MFA
-- Adiciona produtos ao carrinho
-- Finaliza compra e recebe confirmação do pedido
-- Usuários com grupos específicos têm acesso ao painel administrativo
-
-## Observações
-
-- O sistema usa SQLite em desenvolvimento, o que facilita testes locais.
-- O envio de e-mails em produção pode exigir configuração SMTP e credenciais válidas.
-- Em modo `DEBUG=True`, o Django usa o backend de e-mail de console; em produção, o projeto está preparado para SMTP.
-
-## Licença
-
-Este projeto foi desenvolvido para fins acadêmicos e de estudo.
+A sequência de evolução e os critérios de entrega estão no [Roadmap](docs/ROADMAP.md). O [diagnóstico inicial](docs/DIAGNOSTICO.md) registra o estado do projeto antes das implementações descritas aqui.

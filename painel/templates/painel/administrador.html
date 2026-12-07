@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Administração de grupos{% endblock %}
+{% block content %}
+<h1>Administração de grupos</h1>
+<form method="post">
+    {% csrf_token %}
+    {% for usuario in usuarios %}
+    <p><label>{{ usuario.username }}
+        <select name="grupo_usuario_{{ usuario.pk }}">
+            <option value="">Manter os grupos atuais</option>
+            {% for grupo in grupos %}<option value="{{ grupo.pk }}">{{ grupo.name }}</option>{% endfor %}
+        </select>
+    </label></p>
+    {% endfor %}
+    <button type="submit">Salvar grupos selecionados</button>
+</form>
+{% endblock %}
