@@ -2,20 +2,20 @@ import { useEffect, useState } from 'react'
 import { ErroApi, mensagemErro } from '../servicos/api'
 import type { Pagina } from '../tipos/painel'
 
-export function useConsulta<T>(carregar: (signal: AbortSignal) => Promise<T>) {
-  const [resultado, setResultado] = useState<{ fonte: typeof carregar; dados?: T; erro?: string; status?: number }>()
+export function useConsulta<T>(carregar: (signal: AbortSignal) => Promise<T>, revisao = 0) {
+  const [resultado, setResultado] = useState<{ fonte: typeof carregar; revisao: number; dados?: T; erro?: string; status?: number }>()
   useEffect(() => {
     const controle = new AbortController()
     carregar(controle.signal).then(dados => {
-      if (!controle.signal.aborted) setResultado({ fonte: carregar, dados })
+      if (!controle.signal.aborted) setResultado({ fonte: carregar, revisao, dados })
     }).catch((erro: unknown) => {
       if (!controle.signal.aborted) setResultado({
-        fonte: carregar, erro: mensagemErro(erro), status: erro instanceof ErroApi ? erro.status : undefined,
+        fonte: carregar, revisao, erro: mensagemErro(erro), status: erro instanceof ErroApi ? erro.status : undefined,
       })
     })
     return () => controle.abort()
-  }, [carregar])
-  return resultado?.fonte === carregar ? resultado : undefined
+  }, [carregar, revisao])
+  return resultado?.fonte === carregar && resultado.revisao === revisao ? resultado : undefined
 }
 
 export function Paginacao<T>({ dados, pagina, mudar }: {

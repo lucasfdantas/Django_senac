@@ -93,7 +93,8 @@ export function ListaPedidos({ permissoes }: { permissoes: Permissoes }) {
             <th key={coluna} scope="col">{coluna}</th>)}</tr></thead>
           <tbody>{consulta.dados.results.map(pedido => <tr key={pedido.id}>
             <th scope="row">#{pedido.id}</th><td>{data(pedido.created_at)}</td><td>{pedido.quantidade_itens}</td>
-            <td>{moeda(pedido.total)}</td><td>{metodo(pedido)}</td><td>{situacoes[pedido.status]}</td>
+            <td>{moeda(pedido.total)}</td><td>{metodo(pedido)}</td><td>{situacoes[pedido.status]}
+              {pedido.pdv_anterior_ao_caixa && <small>Anterior ao controle de caixa</small>}</td>
             <td><a href={'/gestao/pedidos/' + pedido.id + '/'} aria-label={'Ver pedido ' + pedido.id}>Ver detalhes</a></td>
           </tr>)}</tbody>
         </table></div>
@@ -162,6 +163,7 @@ export function DetalhePedido({ id, permissoes }: { id: string; permissoes: Perm
             <div><dt>Cliente</dt><dd>{pedido.cliente_id === null ? 'Vínculo indisponível' : '#' + pedido.cliente_id}</dd></div>}
           <div><dt>Valor do pedido</dt><dd>{moeda(pedido.total)}</dd></div>
           <div><dt>Situação</dt><dd>{situacoes[pedido.status]}</dd></div>
+          {pedido.pdv_anterior_ao_caixa && <div><dt>Origem</dt><dd>PDV anterior ao controle de caixa</dd></div>}
           <div><dt>Método</dt><dd>{metodo(pedido)}</dd></div>
           <div><dt>Pagamento</dt><dd>{pedido.pagamento_confirmado ? 'Confirmado' : 'Sem confirmação financeira'}</dd></div>
         </dl>

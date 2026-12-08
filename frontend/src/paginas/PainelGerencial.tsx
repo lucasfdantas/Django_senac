@@ -37,6 +37,14 @@ export function PainelGerencial() {
             location.replace('/gestao/pdv/')
             return
           }
+          if (Object.values(permissoes.caixa).some(Boolean)) {
+            location.replace('/gestao/caixa/')
+            return
+          }
+          if (permissoes.financeiro.consultar) {
+            location.replace('/gestao/financeiro/')
+            return
+          }
           setFalha('permissao')
           return
         }

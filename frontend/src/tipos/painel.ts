@@ -1,5 +1,10 @@
 export type Usuario = { nome: string }
+import type { PermissoesCaixa } from './caixa'
+import type { FinanceiroPermissoes } from './financeiro'
+
 export type Permissoes = {
+  caixa: PermissoesCaixa
+  financeiro: FinanceiroPermissoes
   pdv: boolean
   gerencial: boolean; produtos: boolean; categorias: boolean
   criar_produto: boolean; editar_produto: boolean
@@ -78,13 +83,15 @@ export type MetodoPDV = 'pix' | 'debito' | 'cartao' | 'dinheiro'
 export type VendaPDV = {
   chave: string
   metodo: MetodoPDV
+  sessao_id: number
+  valor_recebido: string | null
   total_exibido: string
   itens: { produto: number; quantidade: number }[]
 }
-export type VendaRegistrada = { id: number; total: string; metodo: MetodoPDV }
+export type VendaRegistrada = { id: number; total: string; metodo: MetodoPDV; troco: string | null }
 export type Pedido = {
   id: number; created_at: string; quantidade_itens: number; total: string
-  status: StatusPedido; metodo_pagamento: string | null; pagamento_confirmado: boolean
+  status: StatusPedido; metodo_pagamento: string | null; pagamento_confirmado: boolean; pdv_anterior_ao_caixa: boolean
 }
 export type PedidoDetalhe = Pedido & { cliente_id: number | null }
 export type ItemPedido = { id: number; nome: string; quantidade: number; preco: string; subtotal: string }

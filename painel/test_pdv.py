@@ -3,12 +3,14 @@ from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
-from app.models import Categoria, HistoricoPedido, MovimentacaoEstoque, Pedido, Produto
+from app.caixa import abrir_caixa, fechar_caixa
+from app.models import Caixa, Categoria, HistoricoPedido, MovimentoCaixa, MovimentacaoEstoque, Pedido, Produto
 
 
+@override_settings(DJANGO_ENV='development')
 class PontoDeVendaTestes(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -46,15 +48,21 @@ class PontoDeVendaTestes(TestCase):
 
     def setUp(self):
         self.caixa, self.csrf = self.autenticar(self.operador)
+        self.sessao, _ = abrir_caixa(caixa_id=Caixa.objects.create(nome='Caixa fictício').pk,
+                                    operador=self.operador, saldo_inicial=Decimal('0.00'), chave=uuid4())
         self.dados = {
             'chave': str(uuid4()), 'metodo': 'dinheiro', 'total_exibido': '20.00',
+            'sessao_id': self.sessao.pk, 'valor_recebido': '25.00',
             'itens': [{'produto': self.agua.pk, 'quantidade': 2}, {'produto': self.suco.pk, 'quantidade': 1}],
         }
         self.vendas = reverse('api_pdv_vendas')
         self.produtos = reverse('api_pdv_produtos')
 
     def registrar(self, **alteracoes):
-        return self.caixa.post(self.vendas, {**self.dados, **alteracoes}, content_type='application/json',
+        dados = dict(self.dados)
+        if alteracoes.get('metodo', 'dinheiro') != 'dinheiro':
+            dados['valor_recebido'] = None
+        return self.caixa.post(self.vendas, {**dados, **alteracoes}, content_type='application/json',
                               headers={'X-CSRFToken': self.csrf})
 
     def conferir_estoque(self, agua, suco):
@@ -100,7 +108,11 @@ class PontoDeVendaTestes(TestCase):
         pedido = Pedido.objects.get(pk=resposta.json()['id'])
         self.assertEqual(pedido.status, Pedido.REGISTRADO_PDV)
         self.assertIsNone(pedido.comprador)
+        self.assertEqual(pedido.sessao_caixa, self.sessao)
         self.assertEqual(pedido.total, Decimal('20.00'))
+        self.assertEqual(pedido.valor_recebido_pdv, Decimal('25.00'))
+        self.assertEqual(resposta.json()['troco'], '5.00')
+        self.assertEqual(MovimentoCaixa.objects.get(venda=pedido).valor, Decimal('20.00'))
         self.assertEqual(dict(pedido.itens.values_list('produto_id', 'preco')),
                          {self.agua.pk: Decimal('5.00'), self.suco.pk: Decimal('10.00')})
         self.assertEqual(HistoricoPedido.objects.get(pedido=pedido).responsavel, self.operador)
@@ -113,6 +125,7 @@ class PontoDeVendaTestes(TestCase):
         pedido_api = self.caixa.get(reverse('api_pedido', args=[pedido.pk])).json()
         self.assertEqual(pedido_api['status'], Pedido.REGISTRADO_PDV)
         self.assertFalse(pedido_api['pagamento_confirmado'])
+        self.assertFalse(pedido_api['pdv_anterior_ao_caixa'])
 
     def test_reenvio_recupera_venda_sem_segunda_baixa_e_nao_expoe_a_outro_operador(self):
         primeira = self.registrar(metodo='debito')
@@ -150,3 +163,24 @@ class PontoDeVendaTestes(TestCase):
             with self.subTest(alteracoes=alteracoes):
                 self.assertEqual(self.registrar(**alteracoes).status_code, 400)
         self.assertFalse(Pedido.objects.exists())
+
+    def test_exige_sessao_aberta_da_conta_e_protege_campos(self):
+        self.assertIsNotNone(self.caixa.get(reverse('api_pdv_caixa')).json()['sessao'])
+        self.assertEqual(self.registrar(sessao_id=None).json()['codigo'], 'sem_caixa')
+        self.assertEqual(self.registrar(sessao_id=self.sessao.pk + 1).json()['codigo'], 'sem_caixa')
+        self.assertEqual(self.registrar(valor_recebido='19.99').json()['codigo'], 'valor_recebido_invalido')
+        self.assertEqual(self.registrar(metodo='pix', valor_recebido='20.00').status_code, 400)
+        self.assertFalse(Pedido.objects.exists())
+        self.conferir_estoque(5, 2)
+
+    def test_reenvio_depois_de_fechar_retorna_venda_sem_criar_nova(self):
+        resposta = self.registrar()
+        self.assertEqual(resposta.status_code, 201)
+        fechar_caixa(sessao_id=self.sessao.pk, operador=self.operador,
+                     valor_contado=Decimal('20.00'), justificativa='', chave=uuid4())
+        self.assertEqual(self.registrar().json(), resposta.json())
+        self.assertEqual(self.registrar(chave=str(uuid4())).json()['codigo'], 'sessao_encerrada')
+        self.assertIsNone(self.caixa.get(reverse('api_pdv_caixa')).json()['sessao'])
+        self.assertEqual(Pedido.objects.count(), 1)
+        self.assertEqual(MovimentoCaixa.objects.count(), 1)
+        self.conferir_estoque(3, 1)

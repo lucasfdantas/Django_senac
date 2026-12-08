@@ -15,6 +15,8 @@ export function LayoutGerencial({ usuario, permissoes, children }: {
         {(permissoes?.estoque || permissoes?.historico_estoque) && <a href="/gestao/estoque/">Estoque</a>}
         {permissoes?.pedidos && <a href="/gestao/pedidos/">Pedidos</a>}
         {permissoes?.pdv && <a href="/gestao/pdv/">Ponto de venda</a>}
+        {permissoes && Object.values(permissoes.caixa).some(Boolean) && <a href="/gestao/caixa/">Caixa</a>}
+        {permissoes?.financeiro.consultar && <a href="/gestao/financeiro/">Financeiro</a>}
         {permissoes?.fornecedores && <a href="/gestao/fornecedores/">Fornecedores</a>}
         {permissoes?.compras && <a href="/gestao/compras/">Compras</a>}
       </nav>}

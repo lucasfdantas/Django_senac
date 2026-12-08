@@ -128,8 +128,70 @@ O React serve a tela em `/gestao/pdv/`. A migração `0007_ponto_de_venda` adici
 | --- | --- |
 | GET `pdv/produtos/` | Nove produtos ativos com saldo por página. `q` busca nome, SKU ou ID interno. `categoria` recebe o ID da categoria. |
 | GET `pdv/categorias/` | Categorias com produtos ativos e saldo disponível, paginadas. |
-| POST `pdv/vendas/` | Recebe `chave` UUID, `metodo`, `total_exibido` e até 100 itens com `produto` e `quantidade`. Responde com número, total e método. |
+| GET `pdv/caixa/` | Identificação mínima da sessão aberta do operador do PDV. |
+| POST `pdv/vendas/` | Recebe `sessao_id`, `chave` UUID, `metodo`, `total_exibido` e até 100 itens com `produto` e `quantidade`. Em dinheiro, exige `valor_recebido` e devolve o troco calculado pelo servidor. |
 
 Todas as rotas exigem sessão, MFA e a permissão de operar o PDV. A escrita exige CSRF. O servidor bloqueia os produtos em ordem de ID, usa os preços do catálogo e compara o total recalculado com o total apresentado. Se o estoque ou o total mudar, a transação reverte o pedido, os itens, o histórico e as baixas. O primeiro registro retorna HTTP 201. O mesmo operador pode repetir o envio com a mesma chave e os mesmos dados para recuperar o registro com HTTP 200. Alterar os dados ou usar outra conta com a chave anterior resulta em HTTP 409.
 
 O método informado registra o recebimento operacional de Pix, débito, crédito ou dinheiro. A confirmação financeira por provedor continua pendente de integração. O cancelamento da central permanece disponível para pedidos pendentes. Estornos de vendas presenciais dependem de um fluxo próprio.
+
+## Controle de caixa
+
+A migração `app.0008_controle_caixa` cria `Caixa`, `SessaoCaixa` e `MovimentoCaixa`. A sessão guarda o nome do caixa na abertura, operador, saldo inicial e os valores finais da conciliação. A venda presencial continua sendo um `Pedido`. As vendas novas vinculam a sessão em `Pedido.sessao_caixa`, e o campo `valor_recebido_pdv` registra o valor entregue em dinheiro antes do troco. A migração deixa o vínculo vazio para pedidos online e PDVs legados. A API de pedidos identifica os PDVs legados pelo campo `pdv_anterior_ao_caixa`.
+
+Uma restrição única parcial por caixa e outra por operador limitam as sessões abertas. O SQLite serializa as escritas. O serviço bloqueia o cadastro na abertura e a sessão nas movimentações, nas vendas e no fechamento antes de ler seu estado. Venda, itens, histórico, saldo de estoque, sessão e movimento de dinheiro pertencem à mesma transação. Uma transação de fechamento posterior a uma venda inclui a venda no saldo. Uma venda com chave nova após fechamento é rejeitada.
+
+A abertura, o suprimento, a sangria, a venda e o fechamento têm chaves UUID. O reenvio com os mesmos dados recupera o registro original, inclusive se a sessão tiver sido encerrada depois da operação. Dados diferentes com a mesma chave recebem conflito. A consulta de um caixa alheio depende de permissão. Movimentação, fechamento e venda são restritos à conta que abriu a sessão.
+
+**Saldo físico esperado** · Saldo inicial + vendas líquidas em dinheiro + suprimentos − sangrias. O troco é a diferença entre o dinheiro entregue e o total oficial do pedido. O movimento de caixa guarda o valor líquido uma vez. Pix, débito e crédito entram apenas nos totais por método. A sangria acima do saldo é rejeitada.
+
+O formulário de conferência oculta o saldo esperado e pede primeiro o valor contado. O backend calcula `divergência = contado − esperado` e exige justificativa quando diferente de zero. O fechamento armazena os saldos finais e a pessoa responsável. Sessões encerradas e movimentações são somente leitura. O relatório usa os registros finalizados e pode ser impresso pelo navegador. Os valores são demonstrativos.
+
+| Rota sob `/api/v1/` | Permissões e contrato |
+| --- | --- |
+| GET `caixa/caixas/` | Gerenciar, abrir ou consultar sessões. Lista paginada com `q` e `ativo=0\|1`. Apenas gestores enxergam inativos. |
+| POST `caixa/caixas/`, GET/PATCH `caixa/caixas/<id>/` | `app.gerenciar_caixas`. Cadastro e atualização de nome, descrição e situação. Só é possível desativar um caixa sem sessão aberta. |
+| GET `caixa/sessoes/atual/` | `app.consultar_caixa_proprio` ou `app.consultar_outros_caixas`. Retorna a sessão própria ou `null` no campo `sessao`. |
+| POST `caixa/sessoes/abrir/` | `app.abrir_caixa`. Envie `caixa_id`, `saldo_inicial` e `chave`. |
+| GET `caixa/sessoes/` | Consulta própria ou outras. Lista paginada com `caixa`, `operador`, `situacao`, `inicio` e `fim`. O período filtra pela data de abertura no fuso do Django. |
+| GET `caixa/sessoes/<id>/`, `resumo/` e `movimentos/` | Consulta própria ou outras, com isolamento por sessão. Movimentos são paginados. |
+| POST `caixa/sessoes/<id>/sangria/` ou `suprimento/` | `app.registrar_sangria` ou `app.registrar_suprimento`. Envie `valor`, `motivo` e `chave`. |
+| POST `caixa/sessoes/<id>/fechar/` | `app.fechar_caixa`. Envie `valor_contado`, `chave` e `justificativa` se houver divergência. |
+| GET `caixa/sessoes/<id>/relatorio/` | Consulta própria ou outras e `app.consultar_relatorios_caixa`. Disponível após o fechamento. |
+| GET `pdv/caixa/`, POST `pdv/vendas/` | `app.operar_pdv`. A consulta expõe somente a identificação mínima da sessão própria aberta. |
+
+O saldo esperado, a divergência e a justificativa exigem `app.consultar_divergencias_caixa` além do acesso à operação ou à sessão. Os componentes do resumo podem ser usados para estimar o saldo. A conferência cega oculta a comparação automática na etapa de contagem. Todos os endpoints de caixa operam em `DJANGO_ENV=development` com sessão Django, MFA e CSRF em escritas.
+
+## Gestão financeira demonstrativa
+
+A migração `app.0009_gestao_financeira` cria cinco tabelas sem preenchimento retroativo. `CategoriaFinanceira` classifica títulos por natureza. `ContaFinanceira` representa uma posição de caixa ou bancária demonstrativa, com data e saldo inicial definidos no cadastro. O saldo inicial é uma posição de partida. Nome e situação são editáveis. A natureza da categoria e a base da conta são fixas.
+
+`TituloFinanceiro` representa compromissos a pagar e a receber no mesmo modelo. Guarda origem, valor, competência, vencimento, situação, categoria e responsável. A edição é restrita a títulos pendentes. As referências da origem ficam fixas mesmo após cancelamento, preservando o limite de um título por compra ou pedido. `LiquidacaoFinanceira` tem vínculo único com o título e guarda conta, data e responsável. O valor vem do título, que fica imutável após a liquidação. `EventoFinanceiro` armazena cadastro, edição, liquidação e cancelamento com UUID, responsável, data, motivo e os campos alterados.
+
+| Origem | Regra de integração |
+| --- | --- |
+| Manual | Previsto no cadastro. Uma conta a pagar pode referenciar um fornecedor ativo. |
+| Compra recebida | Vinculação explícita. O backend usa o fornecedor e o total da ordem. O recebimento atualiza estoque e a liquidação do título exige uma confirmação posterior. |
+| Pedido online | Vinculação explícita por um título previsto com o valor oficial. Pedidos pendentes e pagamentos legados exigem conferência antes de liquidar. Um título ativo impede o cancelamento do pedido até a resolução financeira. Um título liquidado exige tratamento fora deste fluxo. |
+| Venda presencial | Registro demonstrativo explícito de uma venda com sessão de caixa. Dinheiro exige movimento físico correspondente e conta financeira do tipo caixa. Pix, débito e crédito usam conta bancária demonstrativa. O valor é o total da venda, líquido de troco. A competência usa a data da venda e a liquidação usa a data do reconhecimento. |
+| Operações físicas do caixa | Abertura, sangria, suprimento e fechamento permanecem no histórico da sessão. Transferências internas também ficam fora de receitas e despesas. |
+
+A exclusividade das origens e da liquidação é garantida no banco. O serviço adquire a escrita no SQLite antes de verificar estado, valor e chave. Título, liquidação e histórico são gravados na mesma transação. Reenvios da mesma ação, com a mesma chave, conta de usuário e dados recuperam o resultado. A chave com dados diferentes retorna conflito. Liquidação e cancelamento exigem motivo. O módulo consulta dados do caixa sem reescrever o saldo físico.
+
+**Regime de caixa** usa a data da liquidação e soma apenas os registros liquidados. A posição global soma os saldos iniciais e entradas, menos as saídas, até a data atual. **Competência** e **vencimento** são opções de filtro na lista de títulos. Um título é vencido se está pendente e seu vencimento é anterior à data atual no fuso do Django. O saldo projetado soma os recebimentos previstos e deduz todos os pagamentos pendentes do saldo atual. A projeção é demonstrativa e representa posição de caixa.
+
+| Rota sob `/api/v1/financeiro/` | Uso e permissão adicional a `app.consultar_financeiro` |
+| --- | --- |
+| GET `categorias/`, `contas/` e seus detalhes | Consultas de cadastro. Listas paginadas com busca `q` e situação `ativa`. |
+| POST `categorias/`, `contas/`; PATCH nos detalhes | `app.gerenciar_cadastros_financeiros`. |
+| GET `pagar/`, `receber/` e seus detalhes | Títulos paginados. Aceitam `q`, `situacao`, `categoria`, `origem`, `inicio`, `fim` e `referencia` (vencimento, competência ou liquidação). |
+| POST `pagar/`, `receber/`; PATCH nos detalhes | `app.cadastrar_titulo_financeiro` no POST e `app.editar_titulo_financeiro` no PATCH. O valor vinculado vem da origem. |
+| POST `pagar/<id>/liquidar/` ou `receber/<id>/liquidar/` | `app.liquidar_titulo_financeiro`. Envie `conta_id`, `motivo` e `chave`. |
+| POST `pagar/<id>/cancelar/` ou `receber/<id>/cancelar/` | `app.cancelar_titulo_financeiro`. Envie `motivo` e `chave`. |
+| GET `origens/` | Lista opções por `tipo` e `numero`, paginada. Compra exige `app.view_compra` e `app.ver_custos_compra`. Pedidos e PDV exigem `app.view_pedido`. Fornecedor manual exige `app.view_fornecedor`. Os vínculos também validam essas permissões. |
+| POST `pdv/registrar/` | Cadastro, liquidação e `app.view_pedido`. Envie `pedido_id`, `categoria_id`, `conta_id`, `motivo` e `chave`. |
+| GET `historico/` | Auditoria paginada por título, evento, categoria, natureza, origem e período. |
+| GET `indicadores/`, `saldos/`, `fluxo/` | `app.consultar_relatorios_financeiros`. Posição consolidada, saldos paginados e fluxo liquidado paginado. Filtros de período, categoria, origem, natureza e conta afetam o fluxo e a série de liquidações, enquanto a posição global permanece completa. Sem datas explícitas, a série usa o mês corrente até hoje. |
+| GET `exportar/` | Relatórios e `app.exportar_financeiro`. Modos `titulos` ou `fluxo`, filtros equivalentes às listas e limite de mil linhas. |
+
+As rotas operam em `DJANGO_ENV=development`. O módulo não processa pagamentos, transferências, estornos, valores parciais, recebimentos retroativos ou confirmações bancárias. Vendas presenciais legadas sem sessão, diferenças entre fornecedores e pagamentos simulados do checkout exigem conferência manual. Pagamentos legados continuam sem comprovação bancária no módulo de pedidos.

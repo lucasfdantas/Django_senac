@@ -19,6 +19,10 @@ A Sprint 05 entrega a central administrativa de pedidos, o histórico de situaç
 
 A Sprint 06 entrega fornecedores, compras e recebimento integral com entradas rastreáveis. Recebimento parcial e devolução ao fornecedor são evoluções do módulo. A atualização automática de custos cadastrais, métodos de custeio e registros financeiros exigem planejamento próprio.
 
-A Sprint 07 entrega o ponto de venda em `/gestao/pdv/`. O operador consulta produtos disponíveis, monta a venda, informa o método usado e registra a saída de estoque. A central de pedidos exibe a situação **Registrado no PDV**. Caixa por turno, estorno, comprovante fiscal e integração de pagamentos são evoluções do módulo.
+A Sprint 07 entrega o ponto de venda em `/gestao/pdv/`. O operador consulta produtos disponíveis, monta a venda, informa o método usado e registra a saída de estoque. A central de pedidos exibe a situação **Registrado no PDV**.
+
+A Sprint 08 integra o controle de caixa ao PDV. Inclui abertura por operador, suprimento, sangria, separação por meio de pagamento, conferência cega, fechamento auditável e relatório imprimível. Estorno, comprovante fiscal e integração com provedores permanecem como evoluções.
+
+A Sprint 09 entrega gestão financeira demonstrativa com contas a pagar e receber, liquidações integrais, origem rastreável, relatórios, saldo projetado e CSV. Compras recebidas e pedidos online podem originar títulos previstos. As vendas do PDV entram mediante registro autorizado. A Sprint 10 poderá consumir as séries diárias e os totais da API para os dashboards analíticos.
 
 Siga os [comandos do README](../README.md#executar-localmente-no-windows). O MVP local contempla as etapas de catálogo, controle de estoque, checkout e indicadores gerenciais. A integração financeira real permanece planejada.

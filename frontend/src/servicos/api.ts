@@ -2,6 +2,9 @@ import type { Categoria, Indicadores, Movimento, OperacaoEstoque, Pagina, Permis
 import type { EventoPedido, IndicadoresPedidos, ItemPedido, Pedido, PedidoDetalhe } from '../tipos/painel'
 import type { Compra, CompraDetalhe, DadosCompra, DadosFornecedor, EventoCompra, Fornecedor, IndicadoresCompra, OperacaoCompra } from '../tipos/painel'
 import type { ProdutoPDV, VendaPDV, VendaRegistrada } from '../tipos/painel'
+import type { CadastroCaixa, Caixa, MovimentoCaixa, ResumoCaixa, SessaoCaixa } from '../tipos/caixa'
+import type { CadastroFinanceiro, CategoriaFinanceira, ContaFinanceira, EventoFinanceiro, IndicadoresFinanceiros,
+  MovimentoFinanceiro, Natureza, OrigemOpcao, PosicaoConta, TituloFinanceiro } from '../tipos/financeiro'
 
 export class ErroApi extends Error {
   constructor(readonly status: number, readonly codigo?: string, readonly dados?: unknown) {
@@ -48,7 +51,61 @@ export function mensagemErro(erro: unknown): string {
   return 'Falha ao comunicar com a loja. Tente novamente.'
 }
 
+function paginaFinanceira<T>(rota: string, pagina: number, filtros: Record<string, string>, signal: AbortSignal) {
+  return consultar<Pagina<T>>('financeiro/' + rota + '/?' + new URLSearchParams({ ...filtros, page: String(pagina) }), signal)
+}
+
+export const apiFinanceiro = {
+  categorias: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) =>
+    paginaFinanceira<CategoriaFinanceira>('categorias', pagina, filtros, signal),
+  contas: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) =>
+    paginaFinanceira<ContaFinanceira>('contas', pagina, filtros, signal),
+  origens: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) =>
+    paginaFinanceira<OrigemOpcao>('origens', pagina, filtros, signal),
+  salvarCadastro: (tipo: CadastroFinanceiro, dados: object, id?: number) =>
+    gravar<unknown>('financeiro/' + tipo + '/' + (id ? id + '/' : ''), id ? 'PATCH' : 'POST', dados),
+  titulos: (natureza: Natureza, pagina: number, filtros: Record<string, string>, signal: AbortSignal) =>
+    paginaFinanceira<TituloFinanceiro>(natureza, pagina, filtros, signal),
+  titulo: (natureza: Natureza, id: number, signal: AbortSignal) =>
+    consultar<TituloFinanceiro>('financeiro/' + natureza + '/' + id + '/', signal),
+  salvarTitulo: (natureza: Natureza, dados: object, id?: number) =>
+    gravar<TituloFinanceiro>('financeiro/' + natureza + '/' + (id ? id + '/' : ''), id ? 'PATCH' : 'POST', dados),
+  encerrarTitulo: (natureza: Natureza, id: number, acao: 'liquidar' | 'cancelar', dados: object) =>
+    gravar<TituloFinanceiro>('financeiro/' + natureza + '/' + id + '/' + acao + '/', 'POST', dados),
+  registrarPDV: (dados: object) => gravar<TituloFinanceiro>('financeiro/pdv/registrar/', 'POST', dados),
+  indicadores: (filtros: Record<string, string>, signal: AbortSignal) =>
+    consultar<IndicadoresFinanceiros>('financeiro/indicadores/?' + new URLSearchParams(filtros), signal),
+  saldos: (pagina: number, signal: AbortSignal) =>
+    paginaFinanceira<PosicaoConta>('saldos', pagina, {}, signal),
+  fluxo: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) =>
+    paginaFinanceira<MovimentoFinanceiro>('fluxo', pagina, filtros, signal),
+  historico: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) =>
+    paginaFinanceira<EventoFinanceiro>('historico', pagina, filtros, signal),
+  exportar: async (modo: 'titulos' | 'fluxo', filtros: Record<string, string>) =>
+    (await respostaApi('financeiro/exportar/?' + new URLSearchParams({ ...filtros, modo }), {}, 'text/csv')).blob(),
+}
+
 export const api = {
+  caixaPDV: (signal: AbortSignal) =>
+    consultar<{ sessao: { id: number; nome_caixa: string } | null }>('pdv/caixa/', signal),
+  caixas: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) => consultar<Pagina<Caixa>>(
+    'caixa/caixas/?' + new URLSearchParams({ ...filtros, page: String(pagina) }), signal),
+  salvarCaixa: (dados: CadastroCaixa, id?: number) =>
+    gravar<Caixa>(id ? 'caixa/caixas/' + id + '/' : 'caixa/caixas/', id ? 'PATCH' : 'POST', dados),
+  sessaoCaixaAtual: (signal: AbortSignal) =>
+    consultar<{ sessao: SessaoCaixa | null }>('caixa/sessoes/atual/', signal),
+  sessoesCaixa: (pagina: number, filtros: Record<string, string>, signal: AbortSignal) => consultar<Pagina<SessaoCaixa>>(
+    'caixa/sessoes/?' + new URLSearchParams({ ...filtros, page: String(pagina) }), signal),
+  resumoCaixa: (id: number, relatorio: boolean, signal: AbortSignal) =>
+    consultar<ResumoCaixa>('caixa/sessoes/' + id + (relatorio ? '/relatorio/' : '/resumo/'), signal),
+  movimentosCaixa: (id: number, pagina: number, signal: AbortSignal) =>
+    consultar<Pagina<MovimentoCaixa>>('caixa/sessoes/' + id + '/movimentos/?page=' + pagina, signal),
+  abrirCaixa: (dados: { caixa_id: number; saldo_inicial: string; chave: string }) =>
+    gravar<SessaoCaixa>('caixa/sessoes/abrir/', 'POST', dados),
+  movimentarCaixa: (id: number, tipo: 'sangria' | 'suprimento', dados: { valor: string; motivo: string; chave: string }) =>
+    gravar<MovimentoCaixa>('caixa/sessoes/' + id + '/' + tipo + '/', 'POST', dados),
+  fecharCaixa: (id: number, dados: { valor_contado: string; justificativa: string; chave: string }) =>
+    gravar<SessaoCaixa>('caixa/sessoes/' + id + '/fechar/', 'POST', dados),
   produtosPDV: (pagina: number, q: string, categoria: string, signal: AbortSignal) => {
     const parametros = new URLSearchParams({ page: String(pagina), q })
     if (categoria) parametros.set('categoria', categoria)

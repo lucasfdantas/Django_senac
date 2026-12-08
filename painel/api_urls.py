@@ -1,14 +1,29 @@
-from django.urls import path
-from . import api_pdv
-
+from django.urls import include, path
 from app.estoque import Tipo
 from app.models import HistoricoPedido, MovimentacaoEstoque
-from . import api, api_compras, api_estoque, api_pedidos
+from . import api, api_caixa, api_compras, api_estoque, api_pdv, api_pedidos
 
 urlpatterns = [
+    path('financeiro/', include('painel.api_financeiro_urls')),
     path('pdv/produtos/', api_pdv.ProdutosPDV.as_view(), name='api_pdv_produtos'),
     path('pdv/categorias/', api_pdv.CategoriasPDV.as_view(), name='api_pdv_categorias'),
     path('pdv/vendas/', api_pdv.VendasPDV.as_view(), name='api_pdv_vendas'),
+    path('pdv/caixa/', api_pdv.CaixaPDV.as_view(), name='api_pdv_caixa'),
+    path('caixa/caixas/', api_caixa.Caixas.as_view(), name='api_caixas'),
+    path('caixa/caixas/<int:pk>/', api_caixa.CaixaIndividual.as_view(), name='api_caixa'),
+    path('caixa/sessoes/', api_caixa.Sessoes.as_view(), name='api_sessoes_caixa'),
+    path('caixa/sessoes/atual/', api_caixa.SessaoAtual.as_view(), name='api_sessao_caixa_atual'),
+    path('caixa/sessoes/abrir/', api_caixa.AbrirCaixa.as_view(), name='api_abrir_caixa'),
+    path('caixa/sessoes/<int:pk>/', api_caixa.SessaoIndividual.as_view(), name='api_sessao_caixa'),
+    path('caixa/sessoes/<int:pk>/resumo/', api_caixa.ResumoSessao.as_view(), name='api_resumo_caixa'),
+    path('caixa/sessoes/<int:pk>/movimentos/', api_caixa.Movimentos.as_view(), name='api_movimentos_caixa'),
+    path('caixa/sessoes/<int:pk>/relatorio/', api_caixa.RelatorioFechamento.as_view(), name='api_relatorio_caixa'),
+    path('caixa/sessoes/<int:pk>/fechar/', api_caixa.FecharCaixa.as_view(), name='api_fechar_caixa'),
+    *[
+        path(f'caixa/sessoes/<int:pk>/{tipo}/', api_caixa.RegistrarMovimento.as_view(tipo=tipo, permissoes=(permissao,)),
+             name=f'api_{tipo}_caixa')
+        for tipo, permissao in (('sangria', api_caixa.SANGRIA), ('suprimento', api_caixa.SUPRIMENTO))
+    ],
     path('fornecedores/', api_compras.Fornecedores.as_view(), name='api_fornecedores'),
     path('fornecedores/<int:pk>/', api_compras.FornecedorIndividual.as_view(), name='api_fornecedor'),
     path('compras/', api_compras.Compras.as_view(), name='api_compras'),

@@ -23,6 +23,7 @@ export function PontoDeVenda() {
       <h1>TechStore <span aria-hidden="true">|</span> Ponto de venda</h1>
       {acesso?.dados && <div>
         <span>{acesso.dados.usuario.nome}</span>
+        {Object.values(acesso.dados.permissoes.caixa).some(Boolean) && <a href="/gestao/caixa/">Controle de caixa</a>}
         {acesso.dados.permissoes.gerencial && <a href="/gestao/">Voltar à gestão</a>}
       </div>}
     </header>
@@ -42,6 +43,7 @@ function Caixa() {
   const [revisao, atualizar] = useState(0)
   const [linhas, setLinhas] = useState<Linha[]>([])
   const [metodo, setMetodo] = useState<MetodoPDV>()
+  const [recebido, setRecebido] = useState('')
   const [pendente, setPendente] = useState<VendaPDV>()
   const [ocupado, setOcupado] = useState(false)
   const enviando = useRef(false)
@@ -51,7 +53,11 @@ function Caixa() {
     api.produtosPDV(pagina, busca, categoria, signal), [pagina, busca, categoria, revisao]))
   const categorias = useConsulta(useCallback((signal: AbortSignal) =>
     api.categoriasPDV(paginaCategorias, signal), [paginaCategorias, revisao]))
+  const [revisaoCaixa, atualizarCaixa] = useState(0)
+  const estadoCaixa = useConsulta(api.caixaPDV, revisaoCaixa)
+  const sessao = estadoCaixa?.dados?.sessao
   const total = linhas.reduce((soma, { produto, quantidade }) => soma + emCentavos(produto.preco_venda) * quantidade, 0)
+  const recebidoValido = metodo !== 'dinheiro' || (/^\d{1,8}(?:\.\d{1,2})?$/.test(recebido) && emCentavos(recebido) >= total)
 
   useEffect(() => {
     if (!pendente) return
@@ -92,6 +98,7 @@ function Caixa() {
   function limpar() {
     setLinhas([])
     setMetodo(undefined)
+    setRecebido('')
     setFalha(undefined)
   }
 
@@ -102,9 +109,11 @@ function Caixa() {
   }
 
   async function finalizar() {
-    if (enviando.current || !metodo || !linhas.length) return
+    const sessaoId = pendente?.sessao_id ?? sessao?.id
+    if (enviando.current || !metodo || !linhas.length || !sessaoId || (!pendente && !recebidoValido)) return
     const dados = pendente ?? {
       chave: crypto.randomUUID(), metodo, total_exibido: (total / 100).toFixed(2),
+      sessao_id: sessaoId, valor_recebido: metodo === 'dinheiro' ? recebido : null,
       itens: linhas.map(({ produto, quantidade }) => ({ produto: produto.id, quantidade })),
     }
     enviando.current = true
@@ -118,10 +127,12 @@ function Caixa() {
       selecionarCategoria('')
       recarregarCatalogo()
     } catch (erro) {
-      const rejeitada = erro instanceof ErroApi && (erro.status === 400 || erro.codigo === 'revisar_venda')
+      const rejeitada = erro instanceof ErroApi && (erro.status === 400 ||
+        ['revisar_venda', 'sem_caixa', 'sessao_encerrada', 'valor_recebido_invalido', 'limite_saldo'].includes(erro.codigo ?? ''))
       if (rejeitada) {
         setPendente(undefined)
         recarregarCatalogo()
+        if (erro.codigo === 'sem_caixa' || erro.codigo === 'sessao_encerrada') atualizarCaixa(valor => valor + 1)
       }
       setFalha({
         mensagem: rejeitada ? mensagemErro(erro) : mensagemErro(erro) + ' Reenvie nesta aba com a conta que iniciou a venda.',
@@ -166,6 +177,15 @@ function Caixa() {
     </section>
     <section className="pdv-venda" aria-labelledby="venda-atual">
       <h2 id="venda-atual">Venda atual</h2>
+      {!estadoCaixa && <p role="status">Consultando sessão de caixa…</p>}
+      {sessao && <p className="pdv-nota">Caixa aberto · {sessao.nome_caixa} · Sessão #{sessao.id}</p>}
+      {estadoCaixa?.dados && !sessao && <p className="pdv-nota" role="status">
+        Abra uma sessão em <a href="/gestao/caixa/">Controle de caixa</a> para finalizar vendas.
+        {' '}<button type="button" onClick={() => atualizarCaixa(valor => valor + 1)}>Verificar novamente</button>
+      </p>}
+      {estadoCaixa?.erro && <p role="alert">{estadoCaixa.erro}
+        {' '}<button type="button" onClick={() => atualizarCaixa(valor => valor + 1)}>Verificar novamente</button>
+      </p>}
       {linhas.length ? <ul className="pdv-itens">
         {linhas.map(({ produto, quantidade }) => <li key={produto.id}>
           <button type="button" disabled={Boolean(pendente)} onClick={() => reduzir(produto.id)}
@@ -180,12 +200,19 @@ function Caixa() {
           disabled={Boolean(pendente)} aria-pressed={metodo === id} onClick={() => setMetodo(id)}>{nome}</button>)}
       </div>
       <p className="pdv-nota">Registre o método usado para receber a venda.</p>
-      <button className="pdv-finalizar" type="button" disabled={ocupado || !linhas.length || !metodo}
+      {metodo === 'dinheiro' && <label className="pdv-nota">Valor recebido em dinheiro
+        <input type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" value={recebido}
+          disabled={Boolean(pendente)} onChange={evento => setRecebido(evento.target.value)} />
+        {recebido && !recebidoValido && <span> Informe um valor válido, igual ou maior que o total.</span>}
+      </label>}
+      <button className="pdv-finalizar" type="button"
+        disabled={ocupado || !linhas.length || !metodo || (!pendente && (!sessao || !recebidoValido))}
         onClick={() => void finalizar()}>{ocupado ? 'Registrando…' : pendente ? 'Reenviar venda' : 'Finalizar venda'}</button>
       <button className="pdv-limpar" type="button" disabled={!linhas.length || Boolean(pendente)}
         onClick={limpar}>Limpar venda</button>
       {venda && <p className="pdv-confirmacao" role="status">
         Venda #{venda.id} registrada · {metodos[venda.metodo]} · {reais.format(Number(venda.total))}
+        {venda.troco !== null && <> · Troco {reais.format(Number(venda.troco))}</>}
       </p>}
       {falha && <p className="pdv-erro" role="alert">{falha.mensagem}
         {falha.sessao && <> <a href={entrar} target="_blank" rel="noopener">Renovar sessão em outra aba</a></>}

@@ -1,0 +1,30 @@
+.fin-contexto { color: #334c5e; font-size: .9rem; padding: .55rem 0; }
+.fin-nav, .fin-acoes { display: flex; flex-wrap: wrap; gap: .55rem .85rem; align-items: center; }
+.fin-nav { padding: .5rem 0; border-bottom: 1px solid #ccd9e4; }
+.fin-nav a { padding: .45rem .55rem; border-radius: .45rem; }
+.fin-nav a[aria-current="page"] { background: #e0f1e9; color: #10392f; font-weight: 700; }
+.fin-acoes { margin-top: .55rem; }
+.barra-secao .fin-acoes { margin-top: 0; }
+.fin-indicadores { margin-top: .85rem; }
+.fin-indicadores dd { font-size: clamp(1rem, 2.6vw, 1.6rem); overflow-wrap: anywhere; }
+.fin-detalhes { margin: .75rem 0; }
+.fin-detalhes dt { font-weight: 650; }
+.fin-detalhes dd { margin: .25rem 0; overflow-wrap: anywhere; }
+.fin-vencido { color: #a42c17; font-weight: 700; }
+.fin-formulario { display: grid; gap: .8rem; max-width: 44rem; margin-top: .8rem; }
+.fin-formulario fieldset { display: grid; gap: .8rem; min-width: 0; padding: 0; margin: 0; border: 0; }
+.fin-formulario label { display: grid; gap: .3rem; font-weight: 650; min-width: 0; }
+.fin-formulario label.filtro { display: flex; }
+.fin-formulario :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  min-height: 2.65rem;
+  padding: .5rem;
+  border: 1px solid #c8d3de;
+  border-radius: .45rem;
+  font: inherit;
+}
+.fin-formulario textarea { min-height: 4rem; resize: vertical; }
+.fin-formulario > .botao { justify-self: start; }
+.fin-seletor, .fin-campos { display: grid; gap: .55rem; min-width: 0; }
+.fin-campos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.fin-seletor .paginacao { padding: .25rem 0; }

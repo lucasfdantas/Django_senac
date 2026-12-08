@@ -65,13 +65,15 @@ def criar_pedido(comprador, quantidades, chave):
 
 
 @transaction.atomic
-def gravar_pedido(responsavel, quantidades, chave, *, comprador=None, metodo_pdv=None, total_exibido=None):
+def gravar_pedido(responsavel, quantidades, chave, *, comprador=None, metodo_pdv=None, total_exibido=None,
+                  sessao_caixa=None, valor_recebido=None):
     status = Pedido.REGISTRADO_PDV if metodo_pdv else 'pendente'
     # A primeira operação no SQLite é uma escrita. A restrição única da chave
     # impede que requisições concorrentes confirmem duas vezes o mesmo carrinho.
     pedido = Pedido.objects.create(
         comprador=comprador, usuario=comprador.username if comprador else '',
         checkout_token=chave, total=Decimal('0.00'), status=status, metodo_pagamento=metodo_pdv,
+        sessao_caixa=sessao_caixa, valor_recebido_pdv=valor_recebido,
     )
     total = Decimal('0.00')
     itens = []

@@ -1,0 +1,28 @@
+.caixa-formulario { display: grid; gap: .8rem; max-width: 35rem; margin-top: .8rem; }
+.caixa-formulario fieldset { display: grid; gap: .8rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.caixa-formulario label { display: grid; gap: .3rem; font-weight: 650; }
+.caixa-formulario label.filtro { display: flex; }
+.caixa-formulario :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  min-height: 2.65rem;
+  padding: .5rem;
+  border: 1px solid #c8d3de;
+  border-radius: .45rem;
+  font: inherit;
+}
+.caixa-formulario textarea { min-height: 4rem; resize: vertical; }
+.caixa-formulario > .botao { justify-self: start; }
+.caixa-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; margin-top: .85rem; }
+.caixa-indicadores { margin-top: .85rem; }
+.caixa-indicadores .indicador dd { font-size: clamp(1rem, 2vw, 1.5rem); overflow-wrap: anywhere; }
+.caixa-conciliacao { padding: .7rem; background: #e9f4ef; border-radius: .4rem; overflow-wrap: anywhere; }
+.caixa-nav a[aria-current="page"] { font-weight: 700; }
+
+@media print {
+  body:has(.caixa-relatorio) { background: white; }
+  body:has(.caixa-relatorio) .layout { display: block; min-height: 0; }
+  body:has(.caixa-relatorio) :is(.lateral, .cabecalho, .atalho, .titulo, .caixa-nav, .caixa-nao-imprimir) { display: none; }
+  body:has(.caixa-relatorio) main { padding: 0; }
+  .caixa-relatorio { border: 0; margin: 0; }
+  .caixa-relatorio .indicador { break-inside: avoid; }
+}

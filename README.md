@@ -9,14 +9,14 @@
 ![Vite 8.4.1](https://img.shields.io/badge/Vite-8.4.1-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![SQLite para desenvolvimento](https://img.shields.io/badge/SQLite-desenvolvimento-003B57?style=flat-square&logo=sqlite&logoColor=white)
 ![Git para versionamento](https://img.shields.io/badge/Git-versionamento-F05032?style=flat-square&logo=git&logoColor=white)
-![Tag local v0.3.0](https://img.shields.io/badge/Tag_local-v0.3.0-475569?style=flat-square)
+![Tag local v0.4.0](https://img.shields.io/badge/Tag_local-v0.4.0-475569?style=flat-square)
 ![Status em desenvolvimento](https://img.shields.io/badge/Status-em_desenvolvimento-905600?style=flat-square)
 
 O TechStore reúne loja virtual e ponto de venda (PDV) em uma operação comercial com catálogo, estoque e pedidos compartilhados. O projeto começou no curso de Desenvolvimento de Sistemas em Python com Django do SENAC e evoluiu para uma aplicação full stack com loja renderizada pelo Django e painel React integrado a uma API REST.
 
 O sistema busca reduzir divergências de estoque entre os canais de venda, evitar lançamentos duplicados em reenvios e facilitar o acompanhamento de pedidos, compras e recebimentos. Foi modelado para uma loja de operação única.
 
-**Estado atual** · A branch `desenvolvimento-v2` contempla as entregas das Sprints 01 a 07. A tag local mais recente, `v0.3.0`, marca o commit da central de pedidos. O projeto está em desenvolvimento e é apresentado como portfólio com demonstração local.
+**Estado atual** · A árvore de trabalho em `desenvolvimento-v2` inclui controle de caixa e gestão financeira demonstrativa. A tag local `v0.4.0` registra a versão com PDV da Sprint 07. O projeto está em desenvolvimento e é apresentado como portfólio com demonstração local.
 
 [Funcionalidades](#funcionalidades) · [Arquitetura](#arquitetura) · [Execução local](#executar-localmente-no-windows) · [Validação](#testes-e-validação) · [Roadmap](#limites-e-próximas-etapas)
 
@@ -30,6 +30,8 @@ O sistema busca reduzir divergências de estoque entre os canais de venda, evita
 | Central de pedidos | Filtros, detalhes, histórico de situações e exportação CSV. Pedidos pendentes podem ser cancelados com motivo e reposição das baixas rastreáveis. |
 | Fornecedores e compras | Cadastro de fornecedores, ordens de compra em rascunho, confirmação e recebimento integral com entrada de estoque rastreável. |
 | PDV | Busca de produtos por nome, SKU ou ID, venda de balcão com Pix, débito, crédito ou dinheiro e baixa no mesmo estoque da loja. A venda aparece na central como **Registrado no PDV**. |
+| Controle de caixa | Abertura por operador, suprimento, sangria, conferência cega, histórico e relatório de fechamento para impressão. |
+| Financeiro | Contas a pagar e receber, cadastros financeiros, liquidação integral demonstrativa, histórico, fluxo por período, saldos e exportação CSV. |
 
 Uma compra de fornecedor dá entrada no estoque no recebimento. O checkout da loja e a finalização no PDV dão baixa nesse saldo. No PDV, o Django recalcula o valor da venda e grava pedido, itens, histórico e baixas em uma transação. O reenvio da mesma operação pela mesma conta pode recuperar a venda registrada sem duplicar o movimento.
 
@@ -91,18 +93,30 @@ Use `127.0.0.1` tanto para o Django quanto para o Vite. O proxy do Vite encaminh
 | Django Admin | [127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/) |
 | Painel gerencial | [127.0.0.1:5173/gestao/](http://127.0.0.1:5173/gestao/) |
 | Ponto de venda | [127.0.0.1:5173/gestao/pdv/](http://127.0.0.1:5173/gestao/pdv/) |
+| Controle de caixa | [127.0.0.1:5173/gestao/caixa/](http://127.0.0.1:5173/gestao/caixa/) |
+| Financeiro | [127.0.0.1:5173/gestao/financeiro/](http://127.0.0.1:5173/gestao/financeiro/) |
 
 ### 3. Experimentar os fluxos
 
 Os e-mails de ativação e os códigos de MFA são gravados na pasta local `.dev-mail/`. Entre no painel pelo fluxo de login e conclua o MFA. Para contas de teste, ajuste no Django Admin apenas as permissões necessárias. A visão geral exige `app.view_produto` e `app.view_pedido`. O PDV exige `app.operar_pdv`. Consulte a matriz de permissões para os demais módulos. [Arquitetura](docs/ARQUITETURA.md)
 
 1. No painel, cadastre um fornecedor ativo em **Fornecedores** e confirme uma ordem em **Compras**. Registre o recebimento integral para lançar a entrada no estoque.
-2. No PDV, busque um dos produtos fictícios com saldo, adicione unidades, selecione o método recebido e finalize. Confira o pedido e a baixa no estoque. Se perder a resposta, mantenha a aba aberta e use **Reenviar venda** com a mesma conta.
-3. Na loja, cadastre e ative uma conta de cliente, monte um carrinho e finalize um pedido de demonstração. Confira a saída na central de pedidos.
+2. Em **Caixa → Cadastros**, cadastre um caixa ativo com uma conta que tenha `app.gerenciar_caixas`. Na conta de operação, conceda `app.abrir_caixa`, `app.consultar_caixa_proprio` e `app.operar_pdv`. Abra a sessão em **Caixa → Sessão atual** com um saldo fictício.
+3. Venda um produto fictício em dinheiro no PDV e informe o valor recebido. Confira o pedido, o troco e a baixa no estoque. Se perder a resposta, mantenha a aba aberta e use **Reenviar venda** com a mesma conta.
+4. Registre um suprimento e uma sangria com as permissões correspondentes. Em **Conferir e fechar caixa**, informe o dinheiro contado. Justifique sobras ou faltas. Use **Histórico** para consultar a sessão e abra **Relatório de fechamento** para imprimir com a permissão de relatórios.
+5. Na loja, cadastre e ative uma conta de cliente, monte um carrinho e finalize um pedido de demonstração. A venda online independe de sessão de caixa.
+
+O saldo físico considera saldo inicial, vendas em dinheiro líquidas do troco, suprimentos e sangrias. Pix, crédito e débito aparecem em totais separados. A matriz completa de acessos está na documentação da Sprint 08. [Controle de caixa](docs/ARQUITETURA.md#controle-de-caixa)
+
+### Experimentar o financeiro
+
+Em **Financeiro**, cadastre categorias a pagar e a receber e uma conta demonstrativa com saldo inicial. Cadastre um compromisso manual ou vincule uma compra recebida ou um pedido online. Confirme a liquidação integral com uma conta e um motivo para ver o efeito em **Fluxo de caixa**. Em **Contas a receber → Registrar venda PDV**, concilie explicitamente uma venda com sessão de caixa e confira seu lançamento demonstrativo. O saldo da gaveta continua no módulo Caixa.
+
+Use `app.consultar_financeiro` para visualizar o módulo. Conceda as demais permissões conforme a operação e utilize dados fictícios. [Regras e permissões do financeiro](docs/ARQUITETURA.md#gestão-financeira-demonstrativa)
 
 ## Testes e validação
 
-A revisão local do código das Sprints 01 a 07 registrou **75 testes Django aprovados**, verificação de migrações aprovada, typecheck aprovado e build React concluído. O resultado de `npm audit` ficou inconclusivo por falha de DNS no acesso ao registro npm.
+A validação da Sprint 09 registrou **108 testes Django aprovados**, incluindo concorrência, reversão transacional, integração com compras e PDV, permissões e CSV. O system check, a verificação de migrações, o `pip check`, o typecheck e o build passaram. O fluxo autenticado pelo proxy do Vite passou com dados fictícios, incluindo MFA, CSRF, liquidação, contas previstas, registro de venda do PDV e exportação. O `npm audit` ficou inconclusivo por falha de DNS. A validação visual e de responsividade ficou pendente porque o navegador não alcançou a instância isolada.
 
 ```powershell
 .\.venv\Scripts\python.exe local.py test --noinput
@@ -115,8 +129,8 @@ npm.cmd audit
 
 ## Limites e próximas etapas
 
-- O checkout simula a seleção de pagamento. O PDV registra o método informado pelo operador. A integração com provedor, a cobrança e a conciliação financeira fazem parte da evolução planejada.
-- Recebimento parcial e devolução ao fornecedor ainda estão planejados. Controle de caixa por turno, estorno de venda presencial e comprovante fiscal também estão previstos como evoluções.
+- O checkout simula a seleção de pagamento. O financeiro registra liquidações demonstrativas por confirmação explícita. A integração com provedores, a cobrança bancária e a conciliação automática seguem planejadas.
+- Recebimento parcial, devolução ao fornecedor, estorno de venda presencial e comprovante fiscal seguem planejados.
 - A execução documentada usa SQLite e e-mail em arquivo local. A publicação requer configuração e validação do ambiente de produção.
 
 Use dados fictícios em demonstrações e mantenha credenciais, bancos locais, backups e e-mails de desenvolvimento fora do Git. [Política de segurança](docs/SEGURANCA.md)

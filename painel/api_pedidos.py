@@ -57,14 +57,18 @@ def pedidos_filtrados(request):
 class PedidoSerializer(serializers.ModelSerializer):
     quantidade_itens = serializers.IntegerField()
     pagamento_confirmado = serializers.SerializerMethodField()
+    pdv_anterior_ao_caixa = serializers.SerializerMethodField()
 
     def get_pagamento_confirmado(self, pedido):
         return False  # A aplicação ainda não tem uma fonte de confirmação financeira.
 
+    def get_pdv_anterior_ao_caixa(self, pedido):
+        return pedido.status == Pedido.REGISTRADO_PDV and pedido.sessao_caixa_id is None
+
     class Meta:
         model = Pedido
         fields = ('id', 'created_at', 'quantidade_itens', 'total', 'status',
-                  'metodo_pagamento', 'pagamento_confirmado')
+                  'metodo_pagamento', 'pagamento_confirmado', 'pdv_anterior_ao_caixa')
 
 
 class PedidoDetalheSerializer(PedidoSerializer):

@@ -4,7 +4,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from .models import HistoricoPedido, MovimentacaoEstoque, Pedido, Produto
+from .models import HistoricoPedido, MovimentacaoEstoque, Pedido, Produto, TituloFinanceiro
 
 Tipo = MovimentacaoEstoque.Tipo
 LIMITE_SALDO = 2**31 - 1
@@ -90,6 +90,11 @@ def cancelar_pedido(pedido_id, responsavel, motivo='Cancelamento de pedido pende
     pedido = pedidos.get()
     if not alterado and pedido.status != 'cancelado':
         raise EstoqueInvalido('Somente pedidos pendentes podem ser cancelados.')
+    if alterado and TituloFinanceiro.objects.filter(pedido=pedido).exclude(situacao=TituloFinanceiro.Situacao.CANCELADO).exists():
+        mensagem = 'Há uma restrição para cancelar este pedido. Consulte a gestão.'
+        if responsavel.has_perm('app.consultar_financeiro'):
+            mensagem = 'Existe um título financeiro ativo para este pedido. Confira a situação no financeiro.'
+        raise EstoqueInvalido(mensagem)
 
     baixas = list(MovimentacaoEstoque.objects.filter(
         pedido=pedido, tipo=Tipo.PEDIDO,

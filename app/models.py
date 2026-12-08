@@ -79,6 +79,9 @@ class Pedido(models.Model):
     comprador = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
                                   null=True, related_name='pedidos')
     checkout_token = models.UUIDField(unique=True, null=True, editable=False)
+    sessao_caixa = models.ForeignKey('SessaoCaixa', null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name='vendas')
+    valor_recebido_pdv = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     total = models.DecimalField(max_digits=10, decimal_places=2)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pendente')
     metodo_pagamento = models.CharField(max_length=20, choices=METODOS_PAGAMENTO, blank=True, null=True)
@@ -89,6 +92,115 @@ class Pedido(models.Model):
 
     class Meta:
         permissions = [('operar_pdv', 'Pode registrar vendas no ponto de venda')]
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(sessao_caixa__isnull=True, valor_recebido_pdv__isnull=True)
+                           | (models.Q(sessao_caixa__isnull=False, status='registrado_pdv',
+                                       metodo_pagamento__isnull=False) & (
+                               models.Q(metodo_pagamento='dinheiro', valor_recebido_pdv__isnull=False,
+                                        valor_recebido_pdv__gte=models.F('total'))
+                               | models.Q(metodo_pagamento__in=['pix', 'debito', 'cartao'],
+                                          valor_recebido_pdv__isnull=True)
+                           ))), name='pedido_sessao_pdv_valida',
+            ),
+        ]
+
+
+class Caixa(models.Model):
+    nome = models.CharField(max_length=100, unique=True)
+    descricao = models.CharField(max_length=300, blank=True)
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['nome', 'pk']
+        permissions = [('gerenciar_caixas', 'Pode gerenciar os cadastros de caixa')]
+        constraints = [
+            models.UniqueConstraint(Lower('nome'), name='caixa_nome_sem_caixa'),
+            models.CheckConstraint(condition=~models.Q(nome='') & models.Q(nome=Trim('nome')),
+                                   name='caixa_nome_valido'),
+        ]
+
+    def __str__(self):
+        return self.nome
+
+
+class SessaoCaixa(models.Model):
+    class Situacao(models.TextChoices):
+        ABERTA = 'aberta', 'Aberta'
+        ENCERRADA = 'encerrada', 'Encerrada'
+
+    caixa = models.ForeignKey(Caixa, on_delete=models.PROTECT)
+    nome_caixa = models.CharField(max_length=100)
+    operador = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='sessoes_caixa')
+    aberta_em = models.DateTimeField(auto_now_add=True)
+    saldo_inicial = models.DecimalField(max_digits=12, decimal_places=2)
+    situacao = models.CharField(max_length=9, choices=Situacao.choices, default=Situacao.ABERTA)
+    chave_abertura = models.UUIDField(unique=True, editable=False)
+    fechada_em = models.DateTimeField(null=True, blank=True)
+    fechada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                   related_name='fechamentos_caixa')
+    saldo_esperado = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    valor_contado = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    divergencia = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    justificativa = models.CharField(max_length=300, blank=True)
+    chave_fechamento = models.UUIDField(unique=True, null=True, editable=False)
+
+    class Meta:
+        ordering = ['-aberta_em', '-pk']
+        permissions = [
+            ('abrir_caixa', 'Pode abrir sessão de caixa'),
+            ('consultar_caixa_proprio', 'Pode consultar as próprias sessões de caixa'),
+            ('consultar_outros_caixas', 'Pode consultar sessões de outros operadores'),
+            ('fechar_caixa', 'Pode fechar a própria sessão de caixa'),
+            ('consultar_divergencias_caixa', 'Pode consultar saldo esperado e divergências de caixa'),
+            ('consultar_relatorios_caixa', 'Pode consultar relatórios de fechamento de caixa'),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=['caixa'], condition=models.Q(situacao='aberta'), name='uma_sessao_por_caixa'),
+            models.UniqueConstraint(fields=['operador'], condition=models.Q(situacao='aberta'), name='uma_sessao_por_operador'),
+            models.CheckConstraint(condition=models.Q(saldo_inicial__gte=0), name='caixa_saldo_inicial_valido'),
+            models.CheckConstraint(condition=(
+                models.Q(situacao='aberta', fechada_em__isnull=True, fechada_por__isnull=True, saldo_esperado__isnull=True,
+                         valor_contado__isnull=True, divergencia__isnull=True, justificativa='', chave_fechamento__isnull=True)
+                | (models.Q(situacao='encerrada', fechada_em__isnull=False, fechada_por=models.F('operador'),
+                            fechada_por__isnull=False, saldo_esperado__gte=0, saldo_esperado__isnull=False,
+                            valor_contado__gte=0, valor_contado__isnull=False, divergencia__isnull=False,
+                            chave_fechamento__isnull=False)
+                   & (models.Q(divergencia=0) | ~models.Q(justificativa='')))
+            ), name='caixa_fechamento_coerente'),
+        ]
+
+
+class MovimentoCaixa(models.Model):
+    class Tipo(models.TextChoices):
+        VENDA = 'venda', 'Venda em dinheiro'
+        SANGRIA = 'sangria', 'Sangria'
+        SUPRIMENTO = 'suprimento', 'Suprimento'
+
+    sessao = models.ForeignKey(SessaoCaixa, on_delete=models.PROTECT, related_name='movimentos')
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    valor = models.DecimalField(max_digits=12, decimal_places=2)
+    responsavel = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    motivo = models.CharField(max_length=300)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    venda = models.OneToOneField(Pedido, on_delete=models.PROTECT, null=True, blank=True)
+    chave = models.UUIDField(unique=True, editable=False)
+
+    class Meta:
+        ordering = ['-criado_em', '-pk']
+        permissions = [
+            ('registrar_sangria', 'Pode registrar sangria na própria sessão'),
+            ('registrar_suprimento', 'Pode registrar suprimento na própria sessão'),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(valor__gt=0) & ~models.Q(motivo=''),
+                                   name='movimento_caixa_valor_motivo'),
+            models.CheckConstraint(condition=(models.Q(tipo='venda', venda__isnull=False)
+                                   | models.Q(tipo__in=['sangria', 'suprimento'], venda__isnull=True)),
+                                   name='movimento_caixa_venda_valida'),
+        ]
 
 
 class ItemPedido(models.Model):
@@ -250,3 +362,133 @@ class HistoricoCompra(models.Model):
 
     class Meta:
         ordering = ['criado_em', 'pk']
+
+
+class NaturezaFinanceira(models.TextChoices):
+    PAGAR = 'pagar', 'A pagar'
+    RECEBER = 'receber', 'A receber'
+
+
+class CategoriaFinanceira(models.Model):
+    nome = models.CharField(max_length=100)
+    natureza = models.CharField(max_length=7, choices=NaturezaFinanceira.choices)
+    ativa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['nome', 'pk']
+        constraints = [
+            models.UniqueConstraint(Lower('nome'), 'natureza', name='fin_categoria_nome_natureza'),
+            models.CheckConstraint(condition=~models.Q(nome='') & models.Q(nome=Trim('nome')) &
+                                   models.Q(natureza__in=NaturezaFinanceira.values), name='fin_categoria_valida'),
+        ]
+
+
+class ContaFinanceira(models.Model):
+    class Tipo(models.TextChoices):
+        CAIXA = 'caixa', 'Caixa demonstrativo'
+        BANCARIA = 'bancaria', 'Conta bancária demonstrativa'
+
+    nome = models.CharField(max_length=100)
+    tipo = models.CharField(max_length=8, choices=Tipo.choices)
+    saldo_inicial = models.DecimalField(max_digits=15, decimal_places=2)
+    inicio_em = models.DateField()
+    ativa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['nome', 'pk']
+        constraints = [
+            models.UniqueConstraint(Lower('nome'), name='fin_conta_nome_unico'),
+            models.CheckConstraint(condition=~models.Q(nome='') & models.Q(nome=Trim('nome')) &
+                                   models.Q(tipo__in=['caixa', 'bancaria'], saldo_inicial__gte=0),
+                                   name='fin_conta_valida'),
+        ]
+
+
+class TituloFinanceiro(models.Model):
+    class Situacao(models.TextChoices):
+        PENDENTE = 'pendente', 'Pendente'
+        LIQUIDADO = 'liquidado', 'Liquidado'
+        CANCELADO = 'cancelado', 'Cancelado'
+
+    class Origem(models.TextChoices):
+        MANUAL = 'manual', 'Manual'
+        COMPRA = 'compra', 'Compra recebida'
+        PEDIDO = 'pedido', 'Pedido online'
+        PDV = 'pdv', 'Venda demonstrativa do PDV'
+
+    natureza = models.CharField(max_length=7, choices=NaturezaFinanceira.choices)
+    origem = models.CharField(max_length=6, choices=Origem.choices)
+    situacao = models.CharField(max_length=9, choices=Situacao.choices, default=Situacao.PENDENTE)
+    descricao = models.CharField(max_length=200)
+    categoria = models.ForeignKey(CategoriaFinanceira, on_delete=models.PROTECT)
+    valor = models.DecimalField(max_digits=15, decimal_places=2)
+    competencia = models.DateField()
+    vencimento = models.DateField()
+    responsavel = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    fornecedor = models.ForeignKey(Fornecedor, on_delete=models.PROTECT, null=True, blank=True)
+    compra = models.OneToOneField(Compra, on_delete=models.PROTECT, null=True, blank=True)
+    pedido = models.OneToOneField(Pedido, on_delete=models.PROTECT, null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['vencimento', 'pk']
+        indexes = [models.Index(fields=['situacao', 'vencimento'], name='fin_titulo_sit_venc')]
+        permissions = [
+            ('consultar_financeiro', 'Pode consultar o financeiro'),
+            ('gerenciar_cadastros_financeiros', 'Pode gerenciar categorias e contas financeiras'),
+            ('cadastrar_titulo_financeiro', 'Pode cadastrar títulos financeiros'),
+            ('editar_titulo_financeiro', 'Pode editar títulos financeiros pendentes'),
+            ('liquidar_titulo_financeiro', 'Pode liquidar títulos financeiros'),
+            ('cancelar_titulo_financeiro', 'Pode cancelar títulos financeiros pendentes'),
+            ('consultar_relatorios_financeiros', 'Pode consultar relatórios financeiros'),
+            ('exportar_financeiro', 'Pode exportar dados financeiros'),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(valor__gt=0, vencimento__gte=models.F('competencia'),
+                                   situacao__in=['pendente', 'liquidado', 'cancelado']) & ~models.Q(descricao=''),
+                name='fin_titulo_valido',
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(origem='manual', compra__isnull=True, pedido__isnull=True,
+                             natureza__in=NaturezaFinanceira.values)
+                    | models.Q(origem='compra', natureza='pagar', compra__isnull=False, pedido__isnull=True,
+                               fornecedor__isnull=False)
+                    | models.Q(origem__in=['pedido', 'pdv'], natureza='receber', pedido__isnull=False,
+                               compra__isnull=True)
+                ) & (models.Q(natureza='pagar') | models.Q(fornecedor__isnull=True)),
+                name='fin_titulo_origem_valida',
+            ),
+        ]
+
+
+class LiquidacaoFinanceira(models.Model):
+    titulo = models.OneToOneField(TituloFinanceiro, on_delete=models.PROTECT, related_name='liquidacao')
+    conta = models.ForeignKey(ContaFinanceira, on_delete=models.PROTECT, related_name='liquidacoes')
+    responsavel = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    data = models.DateField(db_index=True)
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-data', '-pk']
+
+
+class EventoFinanceiro(models.Model):
+    class Tipo(models.TextChoices):
+        CADASTRADO = 'cadastrado', 'Cadastro'
+        EDITADO = 'editado', 'Edição'
+        LIQUIDADO = 'liquidado', 'Liquidação'
+        CANCELADO = 'cancelado', 'Cancelamento'
+
+    titulo = models.ForeignKey(TituloFinanceiro, on_delete=models.PROTECT, related_name='eventos')
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    responsavel = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    chave = models.UUIDField(unique=True, editable=False)
+    motivo = models.CharField(max_length=300, blank=True)
+    solicitacao = models.JSONField()
+    alteracoes = models.JSONField(default=dict)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-pk']

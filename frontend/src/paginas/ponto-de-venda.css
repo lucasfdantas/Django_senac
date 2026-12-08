@@ -106,6 +106,8 @@
 .pdv-vazio, .pdv-nota, .pdv-aviso { color: var(--pdv-texto-suave); }
 .pdv-vazio { padding: .85rem 0; border-bottom: 1px solid var(--pdv-borda); }
 .pdv-nota { font-size: .875rem; }
+.pdv-venda label.pdv-nota { display: grid; gap: .4rem; }
+.pdv-venda input { width: 100%; padding: .6rem; border: 1px solid var(--pdv-borda); border-radius: .55rem; }
 .pdv-aviso { padding: 1rem; }
 .pdv-erro, .pdv-confirmacao { padding: .7rem; border-radius: .5rem; overflow-wrap: anywhere; }
 .pdv-erro { background: #fff0eb; color: #82271d; }

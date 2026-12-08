@@ -43,6 +43,20 @@ Use dados fictícios em testes e demonstrações. Evite documentos, dados bancá
 
 Conceda `app.operar_pdv` apenas a quem registra vendas. A permissão dá acesso ao catálogo reduzido de produtos disponíveis e ao registro de vendas. A API exige MFA e valida CSRF no POST. Contas do grupo de clientes ficam fora do módulo. O preço cadastral vem do servidor e o histórico identifica o operador pela sessão autenticada. O reenvio de uma venda é vinculado à mesma conta e ao mesmo conteúdo. Os dados devolvidos pelo PDV excluem custos, dados de clientes e informações de cartões.
 
+## Controle de caixa
+
+O caixa e as novas vendas do PDV operam em `DJANGO_ENV=development`, com dados fictícios. O Django aplica sessão, MFA, CSRF e permissões distintas para consultar, operar e administrar. A migração cria as permissões sem atribuí-las aos grupos existentes. Contas do grupo de clientes ficam fora do módulo.
+
+Conceda consulta própria ao operador e consulta de outras sessões apenas a supervisores autorizados. A escrita em uma sessão exige que a conta autenticada seja sua operadora. Relatórios exigem permissão específica e acesso à sessão. Saldo esperado, divergência e justificativa têm controle de visibilidade próprio. A tela de conferência preserva a contagem cega mesmo para contas com acesso ao resumo.
+
+Guarde backups e relatórios impressos fora do Git. Use motivos e justificativas operacionais sem dados pessoais ou bancários. Reenvios devem conservar a mesma chave e os mesmos dados para recuperar o resultado.
+
+## Gestão financeira
+
+O módulo Financeiro opera em `DJANGO_ENV=development` com dados fictícios. Requer sessão Django, MFA, CSRF nas escritas e permissões separadas de consulta, cadastros, operações, relatórios e exportação. Nenhuma permissão é atribuída automaticamente. A vinculação a pedidos, compras ou fornecedores também exige as permissões de consulta da origem.
+
+O backend calcula o valor vinculado, rejeita a identidade do operador no corpo, impede múltiplos títulos por origem e torna títulos encerrados e eventos históricos somente leitura. O CSV reutiliza a proteção contra fórmulas e limita a quantidade de linhas. A resposta financeira inclui os identificadores operacionais necessários. O modelo de conta demonstrativa guarda nome, tipo, data inicial e saldo, sem campos para credenciais bancárias.
+
 ## Critérios de conclusão
 
 Uma funcionalidade só está concluída quando atende aos requisitos definidos, possui validações adequadas e testes automatizados proporcionais aos riscos, passou por revisão de segurança, evita a exposição de dados e está documentada. Para fluxos protegidos, cubra nos testes casos de acesso permitido, acesso negado e dados inválidos relevantes.
